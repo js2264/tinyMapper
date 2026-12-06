@@ -31,4 +31,4 @@ dependencies:
   # (docs/contributing.md).
   - pip
   - pip:
-    - tinymapper==0.14.25
+    - tinymapper==0.15.0

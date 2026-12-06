@@ -7,6 +7,8 @@ came without notes: their sections are summed up from the history.
 
 ## Unreleased
 
+## [0.15.0] - 2026-12-06
+
 ### Breaking changes
 
 - **Hi-C maps with hicstuff's mapping mode 5spm, `bwa mem -5SPM`, by
