@@ -4,8 +4,12 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
+      # tests/report/run/ holds the files of real runs, which the report reads
+      # as the programs wrote them (tests/report/README.md).
       - id: trailing-whitespace
+        exclude: ^tests/report/run/
       - id: end-of-file-fixer
+        exclude: ^tests/report/run/
       - id: check-yaml
       - id: check-toml
       - id: check-json

@@ -98,21 +98,34 @@ def align_bwamem2_se(
 # ------------------------------------------------------------------ #
 
 
+def _markdup_stats_option(markdup_stats: Path | None) -> str:
+    """samtools markdup's option writing its statistics to a file (``-f``)."""
+    if markdup_stats is None:
+        return ""
+    _ensure_parent(markdup_stats)
+    return f"-f {markdup_stats} "
+
+
 def filter_bam_paired(
     spec: JobSpec,
     in_sam: Path,
     out_bam: Path,
     log_file: Path,
+    markdup_stats: Path | None = None,
 ) -> None:
-    """fixmate → sort → markdup → view (filter) → sort → BAM, then index."""
+    """fixmate → sort → markdup → view (filter) → sort → BAM, then index.
+
+    markdup_stats: where samtools markdup writes its statistics, if anywhere.
+    """
     _ensure_parent(out_bam)
     so = spec.samtools_thread_opts
     rd = spec.remove_duplicates_flag
     fo = spec.filter_opts
+    stats = _markdup_stats_option(markdup_stats)
     cmd = (
         f"samtools fixmate {so} -m {in_sam} - "
         f"| samtools sort {so} -T {in_sam}_sorting - "
-        f"| samtools markdup {so} {rd} - - "
+        f"| samtools markdup {so} {rd} {stats}- - "
         f"| samtools view {so} {fo} -1 -b - "
         f"| samtools sort --write-index {so} -l 9 -T {in_sam}_sorting2 -o {out_bam}"
     )
@@ -125,17 +138,20 @@ def filter_bam_single(
     out_bam: Path,
     log_file: Path,
     filter_opts: str = _SE_FILTER_OPTS,
+    markdup_stats: Path | None = None,
 ) -> None:
     """sort → view (filter) → markdup → sort → BAM, then index (no fixmate for SE).
 
     Duplicates among the reads passing the filter are only flagged (0x400), not
     removed: the BAM and the reads macs3 sees are unchanged, and the track steps
     skip flagged reads (``spec.exclude_duplicates_flag``).  Not run with --duplicates.
+    markdup_stats: where samtools markdup writes its statistics, if anywhere.
     """
     _ensure_parent(out_bam)
     so = spec.samtools_thread_opts
     fo = filter_opts
-    markdup = "" if spec.keep_duplicates else f"| samtools markdup {so} - - "
+    stats = _markdup_stats_option(None if spec.keep_duplicates else markdup_stats)
+    markdup = "" if spec.keep_duplicates else f"| samtools markdup {so} {stats}- - "
     cmd = (
         f"samtools sort {so} -T {in_sam}_sorting {in_sam} "
         f"| samtools view {so} {fo} -1 -b - "

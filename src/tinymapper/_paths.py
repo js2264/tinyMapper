@@ -90,6 +90,35 @@ class RunPaths:
         )
 
     # ------------------------------------------------------------------ #
+    #  Statistics and report, under the sample's name (CONVENTIONS.md § 12) #
+    # ------------------------------------------------------------------ #
+
+    def stats_file(self, name: str, kind: str) -> Path:
+        """A statistics file of the sample or the input *name*, in
+        ``stats/<name>/``: ``<name>.flagstat.txt`` (samtools flagstat of the
+        alignments), ``<name>.stats.txt`` (samtools stats of the filtered BAM),
+        ``<name>.markdup.txt`` (samtools markdup), ``<name>.counts.txt``
+        (tinymapper's counts) or ``<name>.Log.final.out`` (STAR's log).
+        MultiQC names their rows after the sample."""
+        suffix = "Log.final.out" if kind == "star" else f"{kind}.txt"
+        return self.outdir / "stats" / name / f"{name}.{suffix}"
+
+    def markdup_running(self, name: str) -> Path:
+        """samtools markdup's statistics while the run goes on: named after its
+        hash, so that a failed run removes them (see ``stats_file``)."""
+        return self.outdir / "stats" / name / f"{name}^markdup^{self.hash_}.txt"
+
+    @property
+    def report_dir(self) -> Path:
+        """Where the run's report goes: the output directory (CONVENTIONS.md § 12)."""
+        return self.outdir
+
+    @property
+    def hicstuff_report_dir(self) -> Path:
+        """Where a Hi-C run's hicstuff report goes, under the sample's name."""
+        return self.outdir / "matrices" / self.sample_base
+
+    # ------------------------------------------------------------------ #
     #  Sample BAM files                                                    #
     # ------------------------------------------------------------------ #
 

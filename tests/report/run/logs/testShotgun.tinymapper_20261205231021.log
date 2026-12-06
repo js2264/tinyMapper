@@ -1,0 +1,42 @@
+## tinymapper: v0.14.25 log file
+## date: 2026-12-05 23:10:21
+## cmd: tinymapper -m shotgun -s tests/testShotgun -g tests/R64-1-1/R64-1-1 -t 4 -o results
+## hash: 2JF9DE
+## mode: shotgun
+## sample: tests/testShotgun
+## genome: tests/R64-1-1/R64-1-1
+## output: results
+## input:
+## calibration:
+## threads: 4
+## alignment:
+## filter: -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+## blacklist:
+## gsize: 13000000
+## duplicates: false
+## extend-reads:
+## hicstuff: --mapping 5spm --duplicates --filter --plot --no-cleanup
+## restriction: HpaII,HinfI
+## binning: 500
+## balance: --cis-only --min-nnz 3 --mad-max 7
+## MNaseSizes: 130,200
+## as-single-end: false
+## keepIntermediate: false
+## dry-run: false
+---
+2026-12-05,23:10:21 :: WARNING :: Found sample FASTQ files: tests/testShotgun_R1.fastq.gz & tests/testShotgun_R2.fastq.gz
+2026-12-05,23:10:21 :: INFO :: tinymapper v0.14.25: shotgun run 2JF9DE of tests/testShotgun
+2026-12-05,23:10:21 :: INFO :: Reads: tests/testShotgun_R1.fastq.gz
+2026-12-05,23:10:21 :: INFO :: Log file: results/logs/testShotgun.tinymapper_20261205231021.log; errors of the programs: results/logs/testShotgun.tinymapper_20261205231021.err
+2026-12-05,23:10:21 :: INFO :: Mapping sample reads to reference genome with bwa-mem2 (paired-end)
+2026-12-05,23:10:21 :: INFO :: [EXEC] bwa-mem2 mem -v 1 -t 4 tests/R64-1-1/R64-1-1.fa tests/testShotgun_R1.fastq.gz tests/testShotgun_R2.fastq.gz > results/bam/genome/testShotgun/testShotgun^mapped_R64-1-1^2JF9DE.sam
+2026-12-05,23:10:25 :: INFO :: [EXEC] samtools fastq -@ 4 -f 12 -F 256 -c 6 -1 results/fastq/genome/testShotgun/testShotgun^unmapped_R64-1-1^2JF9DE.1.gz -2 results/fastq/genome/testShotgun/testShotgun^unmapped_R64-1-1^2JF9DE.2.gz results/bam/genome/testShotgun/testShotgun^mapped_R64-1-1^2JF9DE.sam
+2026-12-05,23:10:25 :: INFO :: Filtering sample BAM (paired-end)
+2026-12-05,23:10:25 :: INFO :: [EXEC] samtools fixmate -@ 4 --output-fmt bam -m results/bam/genome/testShotgun/testShotgun^mapped_R64-1-1^2JF9DE.sam - | samtools sort -@ 4 --output-fmt bam -T results/bam/genome/testShotgun/testShotgun^mapped_R64-1-1^2JF9DE.sam_sorting - | samtools markdup -@ 4 --output-fmt bam -r -f results/stats/testShotgun/testShotgun^markdup^2JF9DE.txt - - | samtools view -@ 4 --output-fmt bam -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10 -1 -b - | samtools sort --write-index -@ 4 --output-fmt bam -l 9 -T results/bam/genome/testShotgun/testShotgun^mapped_R64-1-1^2JF9DE.sam_sorting2 -o results/bam/genome/testShotgun/testShotgun^mapped_R64-1-1^filtered^2JF9DE.bam
+2026-12-05,23:10:30 :: INFO :: Generating CPM track for sample
+2026-12-05,23:10:30 :: INFO :: [EXEC] bamCoverage --bam results/bam/genome/testShotgun/testShotgun^mapped_R64-1-1^filtered^2JF9DE.bam --outFileName results/tracks/testShotgun/testShotgun^mapped_R64-1-1^2JF9DE.CPM.bw --binSize 1 --numberOfProcessors 4  --normalizeUsing CPM --skipNonCoveredRegions --extendReads --samFlagExclude 1024 
+2026-12-05,23:10:37 :: INFO :: Writing the run's statistics in results/stats
+2026-12-05,23:10:37 :: INFO :: [EXEC] samtools flagstat -@ 4 results/bam/genome/testShotgun/testShotgun^mapped_R64-1-1^2JF9DE.sam > results/stats/testShotgun/testShotgun.flagstat.txt
+2026-12-05,23:10:37 :: INFO :: [EXEC] samtools stats -@ 4 results/bam/genome/testShotgun/testShotgun^mapped_R64-1-1^filtered^2JF9DE.bam > results/stats/testShotgun/testShotgun.stats.txt
+2026-12-05,23:10:38 :: INFO :: The report of testShotgun: results/testShotgun.report.txt, results/testShotgun.report.html, results/testShotgun.report_mqc.yaml
+2026-12-05,23:10:38 :: INFO :: Pipeline completed successfully: BAM files, track and report written after 0h 0m 17s

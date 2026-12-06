@@ -45,12 +45,12 @@ _SINGLE_FASTQ_PATTERNS = [
 
 #: What a run of each mode writes, as its log's last line says it.
 _WRITTEN = {
-    TinyMapperMode.chip: "BAM files, tracks and peaks written",
-    TinyMapperMode.rna: "BAM files and tracks written",
-    TinyMapperMode.atac: "BAM files, tracks and peaks written",
-    TinyMapperMode.mnase: "BAM files and tracks written",
-    TinyMapperMode.hic: "contact maps, pairs and track written",
-    TinyMapperMode.shotgun: "BAM files and track written",
+    TinyMapperMode.chip: "BAM files, tracks, peaks and report written",
+    TinyMapperMode.rna: "BAM files, tracks and report written",
+    TinyMapperMode.atac: "BAM files, tracks, peaks and report written",
+    TinyMapperMode.mnase: "BAM files, tracks and report written",
+    TinyMapperMode.hic: "contact maps, pairs, track and reports written",
+    TinyMapperMode.shotgun: "BAM files, track and report written",
 }
 
 
@@ -207,7 +207,11 @@ class TinyMapperRunner:
                 log_file=paths.logfile,
             )
 
+            from tinymapper._stats import write_statistics
+
+            write_statistics(spec, paths, paths.logfile)
             self._cleanup_intermediates()
+            self._write_report(time.monotonic() - clock)
             written = "nothing written (dry run)" if spec.dry_run else _WRITTEN[spec.mode]
             logger.info(
                 "Pipeline completed successfully: %s after %s",
@@ -224,6 +228,24 @@ class TinyMapperRunner:
             _logging.detach(handler)
             paths.tmpfile.unlink(missing_ok=True)
             self._remove_empty_dirs()
+
+    def _write_report(self, seconds: float) -> None:
+        """Write the run's report (CONVENTIONS.md § 12). A report that cannot be
+        written leaves the run's outputs as they are: it is a warning."""
+        if self.spec.dry_run:
+            logger.info("Dry run: no report")
+            return
+        from tinymapper.report import write_report
+
+        try:
+            write_report(
+                self.spec.output,
+                log=self.paths.logfile,
+                force=True,
+                duration_s=round(seconds),
+            )
+        except Exception as exc:  # the outputs stand without it
+            logger.warning("The report could not be written: %s", exc)
 
     # ------------------------------------------------------------------ #
     #  Directory setup                                                     #

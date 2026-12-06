@@ -61,6 +61,7 @@ def run(
             paths.sample_aligned_genome,
             paths.sample_aligned_genome_filtered,
             log_file,
+            markdup_stats=paths.markdup_running(spec.sample_base),
         )
         _filter_by_size(spec, paths, log_file)
         _generate_40bp_bam(spec, paths, log_file)
@@ -79,6 +80,7 @@ def run(
             paths.sample_aligned_genome,
             paths.sample_aligned_genome_filtered,
             log_file,
+            markdup_stats=paths.markdup_running(spec.sample_base),
         )
         logger.info(
             "Single-end MNase: skipping fragment-size filter and nucleosome tracks; "

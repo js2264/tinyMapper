@@ -203,24 +203,40 @@ def _align_spikein(
 def _filter_no_calibration(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
     logger.info("Filtering sample BAM (no calibration)")
     filter_bam_paired(
-        spec, paths.sample_aligned_genome, paths.sample_aligned_genome_filtered, log_file
+        spec,
+        paths.sample_aligned_genome,
+        paths.sample_aligned_genome_filtered,
+        log_file,
+        markdup_stats=paths.markdup_running(spec.sample_base),
     )
     if spec.do_input:
         logger.info("Filtering input BAM (no calibration)")
         filter_bam_paired(
-            spec, paths.input_aligned_genome, paths.input_aligned_genome_filtered, log_file
+            spec,
+            paths.input_aligned_genome,
+            paths.input_aligned_genome_filtered,
+            log_file,
+            markdup_stats=paths.markdup_running(spec.input_base),
         )
 
 
 def _filter_no_calibration_se(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
     logger.info("Filtering sample BAM (single-end, no calibration)")
     filter_bam_single(
-        spec, paths.sample_aligned_genome, paths.sample_aligned_genome_filtered, log_file
+        spec,
+        paths.sample_aligned_genome,
+        paths.sample_aligned_genome_filtered,
+        log_file,
+        markdup_stats=paths.markdup_running(spec.sample_base),
     )
     if spec.do_input:
         logger.info("Filtering input BAM (single-end, no calibration)")
         filter_bam_single(
-            spec, paths.input_aligned_genome, paths.input_aligned_genome_filtered, log_file
+            spec,
+            paths.input_aligned_genome,
+            paths.input_aligned_genome_filtered,
+            log_file,
+            markdup_stats=paths.markdup_running(spec.input_base),
         )
 
 
@@ -231,6 +247,7 @@ def _filter_with_calibration(spec: JobSpec, paths: RunPaths, log_file: Path) -> 
         paths.sample_non_aligned_calibration_aligned_genome,
         paths.sample_non_aligned_calibration_aligned_genome_filtered,
         log_file,
+        markdup_stats=paths.markdup_running(spec.sample_base),
     )
     filter_bam_paired(
         spec,
@@ -243,6 +260,7 @@ def _filter_with_calibration(spec: JobSpec, paths: RunPaths, log_file: Path) -> 
         paths.input_non_aligned_calibration_aligned_genome,
         paths.input_non_aligned_calibration_aligned_genome_filtered,
         log_file,
+        markdup_stats=paths.markdup_running(spec.input_base),
     )
     filter_bam_paired(
         spec,

@@ -1,0 +1,58 @@
+# tinymapper report of testRNA
+# format 1: [section] then a key and its value per line; [table: name] then a header and a row
+# per line, on spaces; NA: missing. See https://js2264.github.io/tinyMapper/formats/#the-report-of-a-run
+
+[report]
+format_version      1
+sample              testRNA
+outdir              -
+tinymapper_version  -
+written             -
+
+[run]
+version          0.14.25
+started          2026-12-05T23:08:49
+duration_s       59
+hash             RE5GZF
+mode             RNA
+sample           tests/testRNA
+genome           genomes/R64-1-1/R64-1-1
+input            NA
+calibration      NA
+threads          4
+duplicates_kept  false
+alignment        NA
+filter           -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+blacklist        NA
+gsize            NA
+extend_reads     NA
+mnase_sizes      NA
+hicstuff         NA
+restriction      NA
+binning          NA
+as_single_end    NA
+
+[commands]
+tinymapper  tinymapper -m RNA -s tests/testRNA -g genomes/R64-1-1/R64-1-1 -t 4 -o results
+
+[reads]
+paired          true
+reads           200000
+mapped          180178
+mapped_pct      90.09
+kept            160096
+kept_pct        80.05
+duplicates      20082
+duplicates_pct  11.15
+
+[strands]
+forward      85290
+reverse      74806
+forward_pct  53.27
+
+[files]
+log              logs/testRNA.tinymapper_20261205230849.log
+bam              NA
+peaks            NA
+mcool            NA
+hicstuff_report  NA

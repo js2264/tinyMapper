@@ -1,0 +1,141 @@
+{#- tinymapper's report of a run, on chromokit's report kit: the kit's base
+    gives the header, the overview's cards (the MultiQC columns), the Run
+    section (report.run, report.commands), the Files section and the footer;
+    this page adds a section per part of the run, by mode. Its numbers are
+    those of report.txt (tinymapper.report). -#}
+{% extends "_report/base.html.j2" %}
+{% import "_report/macros.html.j2" as kit %}
+{% set nav = [("reads", "Reads")]
+  + ([("input", "Input")] if report.input is defined else [])
+  + ([("calibration", "Spike-in")] if report.calibration is defined else [])
+  + ([("peaks", "Peaks")] if report.peaks is defined else [])
+  + ([("fragments", "Fragments")] if report.fragments is defined else [])
+  + ([("strands", "Strands")] if report.strands is defined else [])
+  + ([("hic", "Hi-C")] if report.hicstuff is defined else []) %}
+{% macro share(value) -%}{% if value is none %}NA{% else %}{{ kit.number(value, 2) }}%{% endif %}{%- endmacro %}
+{% macro bp(value) -%}{% if value is none %}NA{% else %}{{ kit.number(value) }} bp{% endif %}{%- endmacro %}
+{% macro reads_facts(r) -%}
+{{ kit.facts([
+  ("Reads", kit.number(r.reads)),
+  ("Paired", "NA" if r.paired is none else ("yes" if r.paired else "no")),
+  ("Mapped", kit.number(r.mapped) ~ " (" ~ share(r.mapped_pct) ~ ")"),
+  ("Kept", kit.number(r.kept) ~ " (" ~ share(r.kept_pct) ~ ")"),
+  ("Duplicates", kit.number(r.duplicates) ~ " (" ~ share(r.duplicates_pct) ~ " of the mapped)"),
+]) }}
+{%- endmacro %}
+
+{% block meta %}
+<span class="cx-report__input"><span class="cx-report__label">Mode</span> {{ mode }}</span>
+{{ super() }}
+{% endblock %}
+
+{% block overview %}
+{{ super() }}
+{% if "plot-reads" in figures %}{{ kit.plot("plot-reads", "Where the reads went: the shares of the reads mapped and kept, and of the mapped reads that are duplicates") }}{% endif %}
+{% endblock %}
+
+{% block sections %}
+<section id="reads" class="cx-report__section">
+  <h2>Reads</h2>
+  {% if report.hicstuff is defined %}
+  <p class="cx-report__lead">The reads of the run, both reads of a pair, as hicstuff's report counts them: mapped with hicstuff's minimum quality, and kept in the final pairs, those the contact maps are made from. Duplicates are the reads of the PCR duplicates hicstuff removed.</p>
+  {% else %}
+  <p class="cx-report__lead">The reads of the sample, both reads of a pair: mapped to the genome (<code>samtools flagstat</code>; for RNA-seq, STAR's log counts the reads), then kept, filtered and without their duplicates, those the tracks and the peaks are made from (<code>samtools stats</code>). Duplicates are counted by <code>samtools markdup</code>, as a share of the mapped reads it examined; <em>NA</em> when the run kept them unmarked (<code>--duplicates</code>).</p>
+  {% endif %}
+  {{ reads_facts(report.reads) }}
+</section>
+
+{% if report.input is defined %}
+<section id="input" class="cx-report__section">
+  <h2>Input</h2>
+  <p class="cx-report__lead">The reads of the input, counted as the sample's: the control of the tracks' ratios and of the peaks.</p>
+  {{ reads_facts(report.input) }}
+</section>
+{% endif %}
+
+{% if report.calibration is defined %}
+{% set k = report.calibration %}
+<section id="calibration" class="cx-report__section">
+  <h2>Spike-in</h2>
+  <p class="cx-report__lead">The calibration of the run on the spike-in genome, <code>{{ k.spikein }}</code>: the filtered reads of the sample and of the input on each genome, their occupancy ratio (ORI), and the factor that scales the spike-in track.</p>
+  {{ kit.facts([
+    ("Sample, on the genome", kit.number(k.sample_genome_reads)),
+    ("Sample, on the spike-in", kit.number(k.sample_spikein_reads) ~ " (" ~ share(k.sample_spikein_pct) ~ ")"),
+    ("Input, on the genome", kit.number(k.input_genome_reads)),
+    ("Input, on the spike-in", kit.number(k.input_spikein_reads) ~ " (" ~ share(k.input_spikein_pct) ~ ")"),
+    ("ORI", kit.number(k.ori, 4)),
+    ("Scaling factor", kit.number(k.scaling_factor, 6)),
+  ]) }}
+</section>
+{% endif %}
+
+{% if report.peaks is defined %}
+{% set pk = report.peaks %}
+<section id="peaks" class="cx-report__section">
+  <h2>Peaks</h2>
+  <p class="cx-report__lead">The peaks MACS3 called{% if report.input is defined %} against the input{% endif %}, and the share of the kept reads in them: the fraction of reads in peaks (FRiP), a measure of the enrichment.</p>
+  {{ kit.facts([
+    ("Peaks", kit.number(pk.peaks)),
+    ("Reads in peaks", kit.number(pk.reads_in_peaks)),
+    ("Reads counted", kit.number(pk.reads_counted)),
+    ("FRiP", share(pk.frip_pct)),
+    ("File", pk.file or "NA"),
+  ]) }}
+</section>
+{% endif %}
+
+{% if report.fragments is defined %}
+{% set fr = report.fragments %}
+<section id="fragments" class="cx-report__section">
+  <h2>Fragments</h2>
+  {% if fr.pairs is none %}
+  <p class="cx-report__lead">The run's reads are single-end: they tell no fragment's size.</p>
+  {% else %}
+  <p class="cx-report__lead">The sizes of the kept fragments, the distance between the two reads of each pair (<code>samtools stats</code>){% if fr.window_min_bp is defined %}, and the share in the size window of the run's MNase tracks (<code>--MNaseSizes</code>, shaded){% endif %}.</p>
+  {{ kit.facts([
+    ("Pairs", kit.number(fr.pairs)),
+    ("Median", bp(fr.median_bp)),
+    ("Mean", bp(fr.mean_bp)),
+    ("Standard deviation", bp(fr.sd_bp)),
+  ] + ([
+    ("Window", kit.number(fr.window_min_bp) ~ "–" ~ kit.number(fr.window_max_bp) ~ " bp"),
+    ("In the window", share(fr.in_window_pct)),
+  ] if fr.window_min_bp is defined else [])) }}
+  {% if "plot-fragments" in figures %}{{ kit.plot("plot-fragments", "The kept fragments' sizes, up to 1,000 bp") }}{% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+{% if report.strands is defined %}
+{% set st = report.strands %}
+<section id="strands" class="cx-report__section">
+  <h2>Strands</h2>
+  <p class="cx-report__lead">The kept reads of each stranded track, as deepTools splits them for a dUTP library (<code>--filterRNAstrand</code>): from genes on the forward strand, and on the reverse one.</p>
+  {{ kit.facts([
+    ("Forward", kit.number(st.forward)),
+    ("Reverse", kit.number(st.reverse)),
+    ("Forward share", share(st.forward_pct)),
+  ]) }}
+</section>
+{% endif %}
+
+{% if report.hicstuff is defined %}
+{% set h = report.hicstuff %}
+<section id="hic" class="cx-report__section">
+  <h2>Hi-C</h2>
+  {% if links.hicstuff is defined %}
+  <p class="cx-report__lead">hicstuff made the run's pairs and contact maps, and wrote its own report of them, under the sample's name: its pairs, its contacts, its matrix, its restriction fragments and its distance law.</p>
+  <p><a class="cx-button" href="{{ links.hicstuff }}">hicstuff's report</a></p>
+  {% else %}
+  <p class="cx-report__lead">hicstuff made the run's pairs and contact maps. It wrote no report under the sample's name: <code>hicstuff report</code> needs hicstuff 4.1.0 or newer.</p>
+  {% endif %}
+  {{ kit.facts([
+    ("hicstuff", h.version or "NA"),
+    ("Read pairs", kit.number(h.read_pairs)),
+    ("Pairs mapped", kit.number(h.mapped_pairs)),
+    ("Final pairs", kit.number(h.final_pairs)),
+    ("Trans ratio", kit.number(h.trans_ratio, 4)),
+  ]) }}
+</section>
+{% endif %}
+{% endblock %}

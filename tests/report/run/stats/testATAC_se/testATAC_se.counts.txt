@@ -1,0 +1,2 @@
+reads_counted	43258
+reads_in_peaks	5894

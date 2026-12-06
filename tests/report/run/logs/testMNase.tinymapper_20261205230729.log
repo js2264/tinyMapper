@@ -1,0 +1,51 @@
+## tinymapper: v0.14.25 log file
+## date: 2026-12-05 23:07:29
+## cmd: tinymapper -m MNase -s tests/testMNase -g tests/R64-1-1/R64-1-1 --MNaseSizes 70,250 -t 4 -o results
+## hash: X6P2VJ
+## mode: MNase
+## sample: tests/testMNase
+## genome: tests/R64-1-1/R64-1-1
+## output: results
+## input:
+## calibration:
+## threads: 4
+## alignment:
+## filter: -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+## blacklist:
+## gsize: 13000000
+## duplicates: false
+## extend-reads:
+## hicstuff: --mapping 5spm --duplicates --filter --plot --no-cleanup
+## restriction: HpaII,HinfI
+## binning: 500
+## balance: --cis-only --min-nnz 3 --mad-max 7
+## MNaseSizes: 70,250
+## as-single-end: false
+## keepIntermediate: false
+## dry-run: false
+---
+2026-12-05,23:07:29 :: WARNING :: Found sample FASTQ files: tests/testMNase_R1.fastq.gz & tests/testMNase_R2.fastq.gz
+2026-12-05,23:07:29 :: INFO :: tinymapper v0.14.25: MNase run X6P2VJ of tests/testMNase
+2026-12-05,23:07:29 :: INFO :: Reads: tests/testMNase_R1.fastq.gz
+2026-12-05,23:07:29 :: INFO :: Log file: results/logs/testMNase.tinymapper_20261205230729.log; errors of the programs: results/logs/testMNase.tinymapper_20261205230729.err
+2026-12-05,23:07:29 :: INFO :: Mapping sample reads to reference genome with bwa-mem2
+2026-12-05,23:07:29 :: INFO :: [EXEC] bwa-mem2 mem -v 1 -t 4 tests/R64-1-1/R64-1-1.fa tests/testMNase_R1.fastq.gz tests/testMNase_R2.fastq.gz > results/bam/genome/testMNase/testMNase^mapped_R64-1-1^X6P2VJ.sam
+2026-12-05,23:07:32 :: INFO :: [EXEC] samtools fastq -@ 4 -f 12 -F 256 -c 6 -1 results/fastq/genome/testMNase/testMNase^unmapped_R64-1-1^X6P2VJ.1.gz -2 results/fastq/genome/testMNase/testMNase^unmapped_R64-1-1^X6P2VJ.2.gz results/bam/genome/testMNase/testMNase^mapped_R64-1-1^X6P2VJ.sam
+2026-12-05,23:07:32 :: INFO :: Filtering sample BAM
+2026-12-05,23:07:32 :: INFO :: [EXEC] samtools fixmate -@ 4 --output-fmt bam -m results/bam/genome/testMNase/testMNase^mapped_R64-1-1^X6P2VJ.sam - | samtools sort -@ 4 --output-fmt bam -T results/bam/genome/testMNase/testMNase^mapped_R64-1-1^X6P2VJ.sam_sorting - | samtools markdup -@ 4 --output-fmt bam -r -f results/stats/testMNase/testMNase^markdup^X6P2VJ.txt - - | samtools view -@ 4 --output-fmt bam -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10 -1 -b - | samtools sort --write-index -@ 4 --output-fmt bam -l 9 -T results/bam/genome/testMNase/testMNase^mapped_R64-1-1^X6P2VJ.sam_sorting2 -o results/bam/genome/testMNase/testMNase^mapped_R64-1-1^filtered^X6P2VJ.bam
+2026-12-05,23:07:35 :: INFO :: Filtering BAM by fragment size (70–250 bp)
+2026-12-05,23:07:35 :: INFO :: [EXEC] samtools view -@ 4 -h results/bam/genome/testMNase/testMNase^mapped_R64-1-1^filtered^X6P2VJ.bam | mawk '/^@/ || (sqrt(($9^2)) > 70 && sqrt(($9^2)) < 250)' | samtools view -b - > results/bam/genome/testMNase/testMNase^mapped_R64-1-1^filtered^70-250^X6P2VJ.bam
+2026-12-05,23:07:36 :: INFO :: [EXEC] samtools index -@ 4 results/bam/genome/testMNase/testMNase^mapped_R64-1-1^filtered^70-250^X6P2VJ.bam
+2026-12-05,23:07:36 :: INFO :: Generating 40 bp-resized BAM
+2026-12-05,23:07:36 :: INFO :: [EXEC] samtools view -@ 4 -h results/bam/genome/testMNase/testMNase^mapped_R64-1-1^filtered^70-250^X6P2VJ.bam | mawk -F'\t' -v OFS='\t' '{ if ($1 ~ /^@/) { print $0 } else { if ($9 > 0) { $4 = $4 + int(($9 - 40) / 2); $9 = 40 } else { $4 = $4 - int(($9 + 40) / 2); $9 = -40 } print $0 } }' | samtools view -b - | samtools sort -@ 4 --output-fmt bam --write-index -l 9 -T results/bam/genome/testMNase/testMNase^mapped_R64-1-1^filtered^40bp^X6P2VJ.bam_resized_sorting -o results/bam/genome/testMNase/testMNase^mapped_R64-1-1^filtered^40bp^X6P2VJ.bam
+2026-12-05,23:07:38 :: INFO :: Generating size-filtered CPM track
+2026-12-05,23:07:38 :: INFO :: [EXEC] bamCoverage --bam results/bam/genome/testMNase/testMNase^mapped_R64-1-1^filtered^70-250^X6P2VJ.bam --outFileName results/tracks/testMNase/testMNase^mapped_R64-1-1^filtered^70-250^X6P2VJ.70-250.CPM.bw --binSize 1 --numberOfProcessors 4  --normalizeUsing CPM --skipNonCoveredRegions --extendReads --samFlagExclude 1024 
+2026-12-05,23:07:45 :: INFO :: Generating nucleosome-positioning track (--MNase)
+2026-12-05,23:07:45 :: INFO :: [EXEC] bamCoverage --bam results/bam/genome/testMNase/testMNase^mapped_R64-1-1^filtered^70-250^X6P2VJ.bam --outFileName results/tracks/testMNase/testMNase^mapped_R64-1-1^filtered^70-250^X6P2VJ.nucpos.CPM.bw --binSize 1 --numberOfProcessors 4  --normalizeUsing CPM --skipNonCoveredRegions --extendReads --samFlagExclude 1024 --smoothLength 10 --MNase
+2026-12-05,23:08:41 :: INFO :: Generating nucleosome-coverage track (--centerReads)
+2026-12-05,23:08:41 :: INFO :: [EXEC] bamCoverage --bam results/bam/genome/testMNase/testMNase^mapped_R64-1-1^filtered^70-250^X6P2VJ.bam --outFileName results/tracks/testMNase/testMNase^mapped_R64-1-1^filtered^70-250^X6P2VJ.nuccov.CPM.bw --binSize 1 --numberOfProcessors 4  --normalizeUsing CPM --skipNonCoveredRegions --extendReads --samFlagExclude 1024 --centerReads
+2026-12-05,23:08:48 :: INFO :: Writing the run's statistics in results/stats
+2026-12-05,23:08:48 :: INFO :: [EXEC] samtools flagstat -@ 4 results/bam/genome/testMNase/testMNase^mapped_R64-1-1^X6P2VJ.sam > results/stats/testMNase/testMNase.flagstat.txt
+2026-12-05,23:08:48 :: INFO :: [EXEC] samtools stats -@ 4 results/bam/genome/testMNase/testMNase^mapped_R64-1-1^filtered^X6P2VJ.bam > results/stats/testMNase/testMNase.stats.txt
+2026-12-05,23:08:48 :: INFO :: The report of testMNase: results/testMNase.report.txt, results/testMNase.report.html, results/testMNase.report_mqc.yaml
+2026-12-05,23:08:48 :: INFO :: Pipeline completed successfully: BAM files, tracks and report written after 0h 1m 19s

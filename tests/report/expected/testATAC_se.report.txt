@@ -1,0 +1,66 @@
+# tinymapper report of testATAC_se
+# format 1: [section] then a key and its value per line; [table: name] then a header and a row
+# per line, on spaces; NA: missing. See https://js2264.github.io/tinyMapper/formats/#the-report-of-a-run
+
+[report]
+format_version      1
+sample              testATAC_se
+outdir              -
+tinymapper_version  -
+written             -
+
+[run]
+version          0.14.25
+started          2026-12-05T23:07:21
+duration_s       9
+hash             7SYPKU
+mode             ATAC
+sample           tests/testATAC_se
+genome           tests/R64-1-1/R64-1-1
+input            NA
+calibration      NA
+threads          4
+duplicates_kept  false
+alignment        NA
+filter           -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+blacklist        NA
+gsize            13000000
+extend_reads     500
+mnase_sizes      NA
+hicstuff         NA
+restriction      NA
+binning          NA
+as_single_end    NA
+
+[commands]
+tinymapper  tinymapper -m ATAC -s tests/testATAC_se -g tests/R64-1-1/R64-1-1 --extend-reads 500 -t 4 -o results
+
+[reads]
+paired          false
+reads           100000
+mapped          57650
+mapped_pct      57.65
+kept            43258
+kept_pct        43.26
+duplicates      1298
+duplicates_pct  2.91
+
+[peaks]
+peaks           394
+reads_counted   43258
+reads_in_peaks  5894
+frip_pct        13.63
+file            peaks/testATAC_se/testATAC_se_genome-R64-1-1_7SYPKU_peaks.narrowPeak
+
+[fragments]
+pairs      NA
+median_bp  NA
+mean_bp    NA
+sd_bp      NA
+
+[files]
+log              logs/testATAC_se.tinymapper_20261205230721.log
+bam              NA
+peaks            peaks/testATAC_se/testATAC_se_genome-R64-1-1_7SYPKU_peaks.narrowPeak
+mcool            NA
+hicstuff_report  NA

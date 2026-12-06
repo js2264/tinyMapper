@@ -63,6 +63,7 @@ def run(
             paths.sample_aligned_genome,
             paths.sample_aligned_genome_filtered,
             log_file,
+            markdup_stats=paths.markdup_running(spec.sample_base),
         )
     else:
         filter_bam_single(
@@ -70,6 +71,7 @@ def run(
             paths.sample_aligned_genome,
             paths.sample_aligned_genome_filtered,
             log_file,
+            markdup_stats=paths.markdup_running(spec.sample_base),
         )
 
     logger.info("Generating CPM track for sample")

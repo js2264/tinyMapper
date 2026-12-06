@@ -1,0 +1,79 @@
+# hicstuff report of testHiC
+# format 1: [section] then a key and its value per line; [table: name] then a header and a row
+# per line, on spaces; NA: missing. See https://koszullab.github.io/hicstuff/formats/#the-report-of-a-run
+
+[report]
+format_version    1
+sample            testHiC
+outdir            results
+hicstuff_version  4.1.0
+written           2026-12-05T23:10:18
+
+[run]
+version     4.1.0
+started     2026-12-05T23:09:52
+enzyme      DpnII,HinfI
+input1      tests/testHiC_R1.fq.gz
+input2      tests/testHiC_R2.fq.gz
+genome      results/tmp/testHiC^QPQQCP.genome.fasta
+aligner     bwa mem -5SPM in-process, pybwa 2.3.2 (bwa 0.7.18)
+duration_s  20
+
+[commands]
+pipeline  hicstuff pipeline --threads 4 --enzyme DpnII,HinfI --outdir results --prefix 'testHiC^QPQQCP' --tmpdir 'results/tmp/testHiC^QPQQCP' --mapping 5spm --duplicates --filter --plot --no-cleanup --force --no-cleanup --binning 2000 --exclude Mito,chrM,MT --genome 'results/tmp/testHiC^QPQQCP.genome.fasta' tests/testHiC_R1.fq.gz tests/testHiC_R2.fq.gz
+
+[pairs]
+read_pairs          100000
+reads               200000
+mapped_reads        151538
+mapped_reads_pct    75.77
+mapped_pairs        64881
+mapped_pairs_pct    64.88
+short_contig_pairs  0
+filtered_pairs      12289
+loops               2353
+uncuts              9828
+abnormal            108
+filtered_pairs_pct  18.94
+duplicates          597
+duplicates_pct      0.92
+final_pairs         51995
+final_pairs_pct     80.14
+
+[contacts]
+pairs        51995
+cis          40460
+trans        11535
+trans_ratio  0.2218
+
+[matrix]
+format       mcool
+bins         6045
+bin_size_bp  2000
+pixels       43262
+contacts     51903
+resolutions  2000,4000,10000,20000,40000,100000,200000
+balanced     true
+
+[fragments]
+enzyme               DpnII,HinfI
+fragments            74907
+median_fragment_bp   108
+mean_fragment_bp     162.3
+longest_fragment_bp  3446
+contigs              17
+genome_bp            12157105
+
+[distance_law]
+curves  0
+
+[files]
+log           testHiC^QPQQCP.hicstuff_20261205230952.log
+pairs         testHiC^QPQQCP.valid_idx_pcrfree.pairs.gz
+matrix        testHiC^QPQQCP.mcool
+fragments     testHiC^QPQQCP.frags.tsv
+contigs       testHiC^QPQQCP.chr.tsv
+distance_law  NA
+
+[table: distance_law]
+distance_bp  probability

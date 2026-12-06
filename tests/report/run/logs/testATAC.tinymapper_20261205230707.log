@@ -1,0 +1,47 @@
+## tinymapper: v0.14.25 log file
+## date: 2026-12-05 23:07:07
+## cmd: tinymapper -m ATAC -s tests/testATAC -g tests/R64-1-1/R64-1-1 -bl tests/blacklist.bed -t 4 -o results
+## hash: W6EPQF
+## mode: ATAC
+## sample: tests/testATAC
+## genome: tests/R64-1-1/R64-1-1
+## output: results
+## input:
+## calibration:
+## threads: 4
+## alignment:
+## filter: -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+## blacklist: tests/blacklist.bed
+## gsize: 13000000
+## duplicates: false
+## extend-reads:
+## hicstuff: --mapping 5spm --duplicates --filter --plot --no-cleanup
+## restriction: HpaII,HinfI
+## binning: 500
+## balance: --cis-only --min-nnz 3 --mad-max 7
+## MNaseSizes: 130,200
+## as-single-end: false
+## keepIntermediate: false
+## dry-run: false
+---
+2026-12-05,23:07:07 :: WARNING :: Found sample FASTQ files: tests/testATAC_R1.fastq.gz & tests/testATAC_R2.fastq.gz
+2026-12-05,23:07:07 :: INFO :: tinymapper v0.14.25: ATAC run W6EPQF of tests/testATAC
+2026-12-05,23:07:07 :: INFO :: Reads: tests/testATAC_R1.fastq.gz
+2026-12-05,23:07:07 :: INFO :: Log file: results/logs/testATAC.tinymapper_20261205230707.log; errors of the programs: results/logs/testATAC.tinymapper_20261205230707.err
+2026-12-05,23:07:07 :: INFO :: Mapping sample reads to reference genome with bwa-mem2
+2026-12-05,23:07:07 :: INFO :: [EXEC] bwa-mem2 mem -v 1 -t 4 tests/R64-1-1/R64-1-1.fa tests/testATAC_R1.fastq.gz tests/testATAC_R2.fastq.gz > results/bam/genome/testATAC/testATAC^mapped_R64-1-1^W6EPQF.sam
+2026-12-05,23:07:10 :: INFO :: [EXEC] samtools fastq -@ 4 -f 12 -F 256 -c 6 -1 results/fastq/genome/testATAC/testATAC^unmapped_R64-1-1^W6EPQF.1.gz -2 results/fastq/genome/testATAC/testATAC^unmapped_R64-1-1^W6EPQF.2.gz results/bam/genome/testATAC/testATAC^mapped_R64-1-1^W6EPQF.sam
+2026-12-05,23:07:10 :: INFO :: Filtering sample BAM
+2026-12-05,23:07:10 :: INFO :: [EXEC] samtools fixmate -@ 4 --output-fmt bam -m results/bam/genome/testATAC/testATAC^mapped_R64-1-1^W6EPQF.sam - | samtools sort -@ 4 --output-fmt bam -T results/bam/genome/testATAC/testATAC^mapped_R64-1-1^W6EPQF.sam_sorting - | samtools markdup -@ 4 --output-fmt bam -r -f results/stats/testATAC/testATAC^markdup^W6EPQF.txt - - | samtools view -@ 4 --output-fmt bam -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10 -1 -b - | samtools sort --write-index -@ 4 --output-fmt bam -l 9 -T results/bam/genome/testATAC/testATAC^mapped_R64-1-1^W6EPQF.sam_sorting2 -o results/bam/genome/testATAC/testATAC^mapped_R64-1-1^filtered^W6EPQF.bam
+2026-12-05,23:07:12 :: INFO :: Generating CPM track for sample
+2026-12-05,23:07:12 :: INFO :: [EXEC] bamCoverage --bam results/bam/genome/testATAC/testATAC^mapped_R64-1-1^filtered^W6EPQF.bam --outFileName results/tracks/testATAC/testATAC^mapped_R64-1-1^W6EPQF.CPM.bw --binSize 1 --numberOfProcessors 4 --blackListFileName tests/blacklist.bed --normalizeUsing CPM --skipNonCoveredRegions --extendReads --samFlagExclude 1024 
+2026-12-05,23:07:19 :: INFO :: There are 91711 alignments, of which 5471 are completely within a blacklist region.
+2026-12-05,23:07:19 :: INFO :: Calling peaks
+2026-12-05,23:07:19 :: INFO :: [EXEC] macs3 callpeak -t results/bam/genome/testATAC/testATAC^mapped_R64-1-1^filtered^W6EPQF.bam --format BAMPE --gsize 13000000 --outdir results/peaks/testATAC --name testATAC_genome-R64-1-1_W6EPQF
+2026-12-05,23:07:20 :: INFO :: Writing the run's statistics in results/stats
+2026-12-05,23:07:20 :: INFO :: [EXEC] samtools flagstat -@ 4 results/bam/genome/testATAC/testATAC^mapped_R64-1-1^W6EPQF.sam > results/stats/testATAC/testATAC.flagstat.txt
+2026-12-05,23:07:20 :: INFO :: [EXEC] samtools stats -@ 4 results/bam/genome/testATAC/testATAC^mapped_R64-1-1^filtered^W6EPQF.bam > results/stats/testATAC/testATAC.stats.txt
+2026-12-05,23:07:20 :: INFO :: [EXEC] samtools view -c -F 0xd04 results/bam/genome/testATAC/testATAC^mapped_R64-1-1^filtered^W6EPQF.bam
+2026-12-05,23:07:20 :: INFO :: [EXEC] samtools view -c -F 0xd04 -L results/peaks/testATAC/testATAC_genome-R64-1-1_W6EPQF_peaks.narrowPeak results/bam/genome/testATAC/testATAC^mapped_R64-1-1^filtered^W6EPQF.bam
+2026-12-05,23:07:20 :: INFO :: The report of testATAC: results/testATAC.report.txt, results/testATAC.report.html, results/testATAC.report_mqc.yaml
+2026-12-05,23:07:20 :: INFO :: Pipeline completed successfully: BAM files, tracks, peaks and report written after 0h 0m 13s

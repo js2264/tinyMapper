@@ -106,6 +106,46 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+      # CONVENTIONS.md § 12: MultiQC reads the reports of the test data's runs
+      # (tests/report/run) and their programs' statistics, one row a sample;
+      # the step fails when a section is missing, or a module breaks. One leg
+      # only. test_commands does it again on the runs it makes.
+      - name: MultiQC reads the reports
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
+        run: |
+          uv run --locked tinymapper-report tests/report/run --outdir "$RUNNER_TEMP/reports"
+          uvx --python 3.12 --from multiqc==1.35 multiqc --strict \
+            --outdir "$RUNNER_TEMP/multiqc" "$RUNNER_TEMP/reports" tests/report/run
+          python3 - "$RUNNER_TEMP/multiqc/multiqc_data/multiqc_general_stats.txt" <<'PYTHON'
+          import csv
+          import sys
+
+          with open(sys.argv[1], newline="") as handle:
+              rows = {row["Sample"]: row for row in csv.DictReader(handle, delimiter="\t")}
+
+
+          def sources(sample):
+              row = rows.get(sample, {})
+              return {key.split("-")[0] for key, value in row.items() if value and key != "Sample"}
+
+
+          samtools = {"custom_content_tinymapper", "samtools_flagstat", "samtools_stats"}
+          expected = {
+              "testChIP": samtools | {"macs2"},
+              "testATAC": samtools | {"macs2"},
+              "testATAC_se": samtools | {"macs2"},
+              "testMNase": samtools,
+              "testShotgun": samtools,
+              "testRNA": samtools | {"star"},
+              "testHiC": {"custom_content_tinymapper", "custom_content_hicstuff"},
+          }
+          missing = {name: sorted(want - sources(name)) for name, want in expected.items()}
+          missing = {name: what for name, what in missing.items() if what}
+          if missing:
+              sys.exit(f"MultiQC's General Statistics misses, by sample: {missing}")
+          print(f"MultiQC's General Statistics: {len(rows)} rows, {sorted(rows)}")
+          PYTHON
+
   # `test` installs from uv.lock, so it never sees a dependency release newer
   # than the lock, nor one older than it. This job re-resolves the project at
   # each end of its declared ranges and runs the suite there: a floor that no
@@ -199,11 +239,18 @@ jobs:
           done < "$RUNNER_TEMP/scripts.txt"
           run "$venv/bin/tinymapper" --version
 
+      - name: A short real run
+        run: |
+          # cli COMMAND ARGS: a command of the installed wheel.
+          cli() { "$RUNNER_TEMP/venv/bin/$1" "${@:2}"; }
+          cli tinymapper-report tests/report/run --outdir "$RUNNER_TEMP/report"
+          ls "$RUNNER_TEMP/report"
+
   # Every mode on the test data, with the programs pip cannot install
   # (bwa-mem2, STAR, samtools, deepTools, MACS3, hicstuff...), in the micromamba
-  # environment that env/conda-lock.yml locks. The weekly run adds a leg
-  # against hicstuff's default branch (CONVENTIONS.md § 22), allowed to fail:
-  # tinymapper's Hi-C mode runs hicstuff's command line.
+  # environment that env/conda-lock.yml locks; then MultiQC on the runs. The
+  # weekly run adds a leg against hicstuff's default branch (CONVENTIONS.md
+  # § 22), allowed to fail: tinymapper's Hi-C mode runs hicstuff's command line.
   test_commands:
     name: Integration tests, hicstuff ${{ matrix.hicstuff }}
     runs-on: ubuntu-latest
@@ -258,7 +305,7 @@ jobs:
       - name: The integration tests
         run: micromamba run -n tinymapper python -m pytest tests/test_integration.py -v --no-cov
 
-      - name: The environment
+      - name: The environment and the runs' MultiQC report
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -266,4 +313,5 @@ jobs:
           path: |
             ${{ runner.temp }}/tinymapper_env.yaml
             ${{ runner.temp }}/tinymapper_pip.txt
+            tests_results/multiqc/multiqc_report.html
           if-no-files-found: ignore

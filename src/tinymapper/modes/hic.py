@@ -4,15 +4,17 @@ Pipeline:
   1. Copy genome FASTA + bowtie2 index to tmp/ (hicstuff needs them co-located)
   2. Run ``hicstuff pipeline`` (alignment + pairing + matrix generation)
   3. Compute distance law file (``hicstuff distancelaw``)
-  4. Merge fwd+rev BAMs → sort → markdup → bedtools genomecov → bedGraphToBigWig
-  5. Generate .hic file with juicer_tools (optional, skipped if not installed)
-  6. Rename / move output files to canonical paths
-  7. Clean up tmp artefacts
+  4. Write hicstuff's report under the sample's name (``hicstuff report``)
+  5. Merge fwd+rev BAMs → sort → markdup → bedtools genomecov → bedGraphToBigWig
+  6. Generate .hic file with juicer_tools (optional, skipped if not installed)
+  7. Rename / move output files to canonical paths
+  8. Clean up tmp artefacts
 """
 
 from __future__ import annotations
 
 import logging
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -22,6 +24,9 @@ from tinymapper._shell import run_cmd
 from tinymapper.models import JobSpec
 
 logger = logging.getLogger(__name__)
+
+#: The files of a report, after the sample's name (chromokit's report kit).
+REPORT_FILES = ("report.txt", "report.html", "report_mqc.yaml")
 
 
 def run(
@@ -37,6 +42,7 @@ def run(
     _setup_tmp_genome(spec, paths, log_file)
     _run_hicstuff(spec, paths, sample_r1, sample_r2, log_file)
     _distance_law(spec, paths, log_file)
+    _hicstuff_report(spec, paths, log_file)
     _coverage_track(spec, paths, log_file)
     _hic_file(spec, paths, log_file)
     _move_outputs(spec, paths, log_file)
@@ -115,6 +121,55 @@ def _distance_law(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
             subprocess.run(cmd, shell=True, check=True)
         except subprocess.CalledProcessError:
             logger.warning("hicstuff distancelaw failed — continuing without it")
+
+
+def _hicstuff_logs(spec: JobSpec) -> list[Path]:
+    """This run's hicstuff logs, oldest first: <prefix>.hicstuff_<date>.log."""
+    prefix = f"{spec.sample_base}^{spec.hash}"
+    return sorted(spec.output.glob(f"{glob_escape(prefix)}.hicstuff_*.log"))
+
+
+def glob_escape(text: str) -> str:
+    """*text*, with the characters a glob pattern reads escaped."""
+    return "".join(f"[{char}]" if char in "*?[" else char for char in text)
+
+
+def _hicstuff_report(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
+    """Write hicstuff's report of the run under the sample's name.
+
+    hicstuff names its outputs, and its pipeline's report, after the prefix it
+    is given, ``<sample>^<hash>``: the hash keeps two runs of a sample apart in
+    one output directory. ``hicstuff report --prefix <sample>`` writes the
+    report again, under the sample's name alone, in ``matrices/<sample>/``:
+    its MultiQC row is then the sample's, as tinymapper's own is. The
+    pipeline's report, under ``<sample>^<hash>``, goes. Needs hicstuff 4.1.0
+    or newer; without it, the run goes on without hicstuff's report.
+    """
+    prefix = f"{spec.sample_base}^{spec.hash}"
+    logs = _hicstuff_logs(spec)
+    hicstuff_log = logs[-1] if logs else spec.output / f"{prefix}.hicstuff_<date>.log"
+    outdir = paths.hicstuff_report_dir
+    cmd = (
+        f"hicstuff report {shlex.quote(str(spec.output))} "
+        f"--log {shlex.quote(str(hicstuff_log))} "
+        f"--prefix {shlex.quote(spec.sample_base)} "
+        f"--outdir {shlex.quote(str(outdir))} --force"
+    )
+    logger.info("Writing hicstuff's report of %s", spec.sample_base)
+    if spec.dry_run:
+        run_cmd(cmd, log_file, spec.dry_run)
+        return
+    outdir.mkdir(parents=True, exist_ok=True)
+    try:
+        run_cmd(cmd, log_file, spec.dry_run)
+    except subprocess.CalledProcessError:
+        logger.warning(
+            "hicstuff report failed (it needs hicstuff 4.1.0 or newer): "
+            "continuing without hicstuff's report"
+        )
+        return
+    for name in REPORT_FILES:
+        (spec.output / f"{prefix}.{name}").unlink(missing_ok=True)
 
 
 def _coverage_track(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:

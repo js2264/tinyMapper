@@ -1,0 +1,47 @@
+## tinymapper: v0.14.25 log file
+## date: 2026-12-05 23:07:21
+## cmd: tinymapper -m ATAC -s tests/testATAC_se -g tests/R64-1-1/R64-1-1 --extend-reads 500 -t 4 -o results
+## hash: 7SYPKU
+## mode: ATAC
+## sample: tests/testATAC_se
+## genome: tests/R64-1-1/R64-1-1
+## output: results
+## input:
+## calibration:
+## threads: 4
+## alignment:
+## filter: -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+## blacklist:
+## gsize: 13000000
+## duplicates: false
+## extend-reads: 500
+## hicstuff: --mapping 5spm --duplicates --filter --plot --no-cleanup
+## restriction: HpaII,HinfI
+## binning: 500
+## balance: --cis-only --min-nnz 3 --mad-max 7
+## MNaseSizes: 130,200
+## as-single-end: false
+## keepIntermediate: false
+## dry-run: false
+---
+2026-12-05,23:07:21 :: WARNING :: Found single-end sample FASTQ file: tests/testATAC_se.fastq.gz (no paired R2 found)
+2026-12-05,23:07:21 :: WARNING :: Single-end reads detected. Fragment-size filtering (MNase) and spikein calibration are not available in SE mode.
+2026-12-05,23:07:21 :: INFO :: tinymapper v0.14.25: ATAC run 7SYPKU of tests/testATAC_se
+2026-12-05,23:07:21 :: INFO :: Reads: tests/testATAC_se.fastq.gz
+2026-12-05,23:07:21 :: INFO :: Log file: results/logs/testATAC_se.tinymapper_20261205230721.log; errors of the programs: results/logs/testATAC_se.tinymapper_20261205230721.err
+2026-12-05,23:07:21 :: INFO :: Mapping sample reads to reference genome with bwa-mem2
+2026-12-05,23:07:21 :: INFO :: [EXEC] bwa-mem2 mem -v 1 -t 4 tests/R64-1-1/R64-1-1.fa tests/testATAC_se.fastq.gz > results/bam/genome/testATAC_se/testATAC_se^mapped_R64-1-1^7SYPKU.sam
+2026-12-05,23:07:22 :: INFO :: Filtering sample BAM
+2026-12-05,23:07:22 :: INFO :: [EXEC] samtools sort -@ 4 --output-fmt bam -T results/bam/genome/testATAC_se/testATAC_se^mapped_R64-1-1^7SYPKU.sam_sorting results/bam/genome/testATAC_se/testATAC_se^mapped_R64-1-1^7SYPKU.sam | samtools view -@ 4 --output-fmt bam -F 0x004 -q 10 -1 -b - | samtools markdup -@ 4 --output-fmt bam -f results/stats/testATAC_se/testATAC_se^markdup^7SYPKU.txt - - | samtools sort --write-index -@ 4 --output-fmt bam -l 9 -T results/bam/genome/testATAC_se/testATAC_se^mapped_R64-1-1^7SYPKU.sam_sorting2 -o results/bam/genome/testATAC_se/testATAC_se^mapped_R64-1-1^filtered^7SYPKU.bam
+2026-12-05,23:07:23 :: INFO :: Generating CPM track for sample
+2026-12-05,23:07:23 :: INFO :: [EXEC] bamCoverage --bam results/bam/genome/testATAC_se/testATAC_se^mapped_R64-1-1^filtered^7SYPKU.bam --outFileName results/tracks/testATAC_se/testATAC_se^mapped_R64-1-1^7SYPKU.CPM.bw --binSize 1 --numberOfProcessors 4  --normalizeUsing CPM --skipNonCoveredRegions --extendReads 500 --samFlagExclude 1024 
+2026-12-05,23:07:28 :: INFO :: Due to filtering, 97.0894903244613% of the aforementioned alignments will be used 43259.19330896698
+2026-12-05,23:07:28 :: INFO :: Calling peaks
+2026-12-05,23:07:28 :: INFO :: [EXEC] macs3 callpeak -t results/bam/genome/testATAC_se/testATAC_se^mapped_R64-1-1^filtered^7SYPKU.bam --format BAM --gsize 13000000 --outdir results/peaks/testATAC_se --name testATAC_se_genome-R64-1-1_7SYPKU
+2026-12-05,23:07:29 :: INFO :: Writing the run's statistics in results/stats
+2026-12-05,23:07:29 :: INFO :: [EXEC] samtools flagstat -@ 4 results/bam/genome/testATAC_se/testATAC_se^mapped_R64-1-1^7SYPKU.sam > results/stats/testATAC_se/testATAC_se.flagstat.txt
+2026-12-05,23:07:29 :: INFO :: [EXEC] samtools stats -@ 4 results/bam/genome/testATAC_se/testATAC_se^mapped_R64-1-1^filtered^7SYPKU.bam > results/stats/testATAC_se/testATAC_se.stats.txt
+2026-12-05,23:07:29 :: INFO :: [EXEC] samtools view -c -F 0xd04 results/bam/genome/testATAC_se/testATAC_se^mapped_R64-1-1^filtered^7SYPKU.bam
+2026-12-05,23:07:29 :: INFO :: [EXEC] samtools view -c -F 0xd04 -L results/peaks/testATAC_se/testATAC_se_genome-R64-1-1_7SYPKU_peaks.narrowPeak results/bam/genome/testATAC_se/testATAC_se^mapped_R64-1-1^filtered^7SYPKU.bam
+2026-12-05,23:07:29 :: INFO :: The report of testATAC_se: results/testATAC_se.report.txt, results/testATAC_se.report.html, results/testATAC_se.report_mqc.yaml
+2026-12-05,23:07:29 :: INFO :: Pipeline completed successfully: BAM files, tracks, peaks and report written after 0h 0m 9s

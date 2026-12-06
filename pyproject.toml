@@ -34,7 +34,11 @@ classifiers = [
 # Every runtime dependency has a floor, and every floor a reason, the oldest
 # version the bounds job passes with (CONVENTIONS.md § 3).
 dependencies = [
+    # The report's page (CONVENTIONS.md § 12).
+    "jinja2>=3.1",
     "pydantic>=2.0",
+    # The report's MultiQC file (CONVENTIONS.md § 12).
+    "pyyaml>=6.0",
     # 1.8.6 is the first that works with click 8.2 and newer, which pass
     # make_metavar a context.
     "rich-click>=1.8.6",
@@ -49,6 +53,10 @@ dev = [
     # It needs Python 3.11, and only the maintainer who locks runs it.
     "conda-lock>=4.1.0; python_full_version >= '3.11'",
     "diff-cover>=9",
+    # The report's report.txt, read back by the tests (read_txt). 2.2 is the
+    # first that names the numpy it works with: older ones install numpy 2,
+    # which they cannot load.
+    "pandas>=2.2",
     "pre-commit>=4",
     "pytest>=8",
     "pytest-cov>=6",
@@ -65,6 +73,7 @@ Issues = "https://github.com/js2264/tinyMapper/issues"
 
 [project.scripts]
 tinymapper = "tinymapper.cli:cli"
+tinymapper-report = "tinymapper.cli:report"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tinymapper"]
@@ -92,6 +101,8 @@ exclude = [
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+# chromokit's report kit, linted and formatted in chromokit.
+extend-exclude = ["src/tinymapper/_report"]
 
 [tool.ruff.lint]
 # An explicit list, so that upgrading ruff never changes the rules.
@@ -107,6 +118,10 @@ ignore = [
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
 
+[tool.ty.src]
+# chromokit's report kit, type-checked in chromokit.
+exclude = ["src/tinymapper/_report"]
+
 [tool.pytest.ini_options]
 minversion = "8"
 testpaths = ["tests"]
@@ -119,6 +134,10 @@ addopts = [
     "--cov-report=term-missing",
     "--cov-report=xml",
 ]
+
+[tool.coverage.run]
+# chromokit's report kit is tested in chromokit.
+omit = ["*/tinymapper/_report/*"]
 
 [tool.coverage.report]
 # CONVENTIONS.md § 13, which Codecov checks too (.github/codecov.yml). It was

@@ -89,10 +89,12 @@ def _sort_bam(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
         cmd = f"samtools sort {so} -l 9 -T {bam}_sorting -o {filtered} {bam}"
     else:
         logger.info("Sorting BAM, flagging duplicates and indexing")
+        stats = paths.markdup_running(spec.sample_base)
+        stats.parent.mkdir(parents=True, exist_ok=True)
         cmd = (
             f"samtools fixmate {so} -m {bam} - "
             f"| samtools sort {so} -T {bam}_sorting - "
-            f"| samtools markdup {so} --output-fmt-option level=9 - {filtered}"
+            f"| samtools markdup {so} -f {stats} --output-fmt-option level=9 - {filtered}"
         )
     run_cmd(cmd, log_file, spec.dry_run)
     run_cmd(f"samtools index -@ {spec.threads} {filtered}", log_file, spec.dry_run)

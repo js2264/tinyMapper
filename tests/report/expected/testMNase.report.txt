@@ -1,0 +1,62 @@
+# tinymapper report of testMNase
+# format 1: [section] then a key and its value per line; [table: name] then a header and a row
+# per line, on spaces; NA: missing. See https://js2264.github.io/tinyMapper/formats/#the-report-of-a-run
+
+[report]
+format_version      1
+sample              testMNase
+outdir              -
+tinymapper_version  -
+written             -
+
+[run]
+version          0.14.25
+started          2026-12-05T23:07:29
+duration_s       79
+hash             X6P2VJ
+mode             MNase
+sample           tests/testMNase
+genome           tests/R64-1-1/R64-1-1
+input            NA
+calibration      NA
+threads          4
+duplicates_kept  false
+alignment        NA
+filter           -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+blacklist        NA
+gsize            NA
+extend_reads     NA
+mnase_sizes      70,250
+hicstuff         NA
+restriction      NA
+binning          NA
+as_single_end    NA
+
+[commands]
+tinymapper  tinymapper -m MNase -s tests/testMNase -g tests/R64-1-1/R64-1-1 --MNaseSizes 70,250 -t 4 -o results
+
+[reads]
+paired          true
+reads           200000
+mapped          182815
+mapped_pct      91.41
+kept            144811
+kept_pct        72.41
+duplicates      3338
+duplicates_pct  1.83
+
+[fragments]
+pairs          71656
+median_bp      174
+mean_bp        191
+sd_bp          68.9
+window_min_bp  70
+window_max_bp  250
+in_window_pct  80.16
+
+[files]
+log              logs/testMNase.tinymapper_20261205230729.log
+bam              NA
+peaks            NA
+mcool            NA
+hicstuff_report  NA
