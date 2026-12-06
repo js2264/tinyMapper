@@ -11,7 +11,8 @@ The suite runs if *either* of the following conditions is met:
 The entire suite is skipped when neither condition is satisfied.
 
 Run from the repo root so that relative paths like ``tests/testChIP`` resolve
-correctly against the bundled test FASTQ files.
+correctly against the bundled test FASTQ files. The test genomes' indexes are
+built first, if they are not there (``tests/build_indexes.sh``).
 """
 
 from __future__ import annotations
@@ -130,6 +131,24 @@ skip_on_ci = pytest.mark.skipif(
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _in_env(cmd: list[str]) -> list[str]:
+    """cmd, run in the micromamba environment when the tests use it."""
+    return ["micromamba", "run", "-n", ENV_NAME, *cmd] if _USE_ENV else cmd
+
+
+@pytest.fixture(scope="session", autouse=True)
+def genome_indexes():
+    """Build the test genomes' indexes, which git does not keep, if they are
+    not there."""
+    if _USE_ENV or _USE_DIRECT:
+        subprocess.run(
+            _in_env(["bash", str(TESTS_DIR / "build_indexes.sh"), "4"]),
+            check=True,
+            cwd=str(REPO_ROOT),
+            timeout=1200,
+        )
 
 
 def _run(args: list[str], output_dir: Path) -> subprocess.CompletedProcess[str]:

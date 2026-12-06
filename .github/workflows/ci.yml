@@ -250,6 +250,10 @@ jobs:
           micromamba env export -n tinymapper > "$RUNNER_TEMP/tinymapper_env.yaml"
           micromamba run -n tinymapper python -m pip list > "$RUNNER_TEMP/tinymapper_pip.txt"
 
+      # Git keeps the test genomes' FASTA files, not their indexes (CONVENTIONS.md § 13).
+      - name: The test genomes' indexes
+        run: micromamba run -n tinymapper bash tests/build_indexes.sh 4
+
       # Coverage is the test job's: these tests run tinymapper in a subprocess.
       - name: The integration tests
         run: micromamba run -n tinymapper python -m pytest tests/test_integration.py -v --no-cov

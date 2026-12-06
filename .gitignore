@@ -314,3 +314,14 @@ tests/out/
 tests/tmp/
 STAR/
 tests_results/
+
+# The test genomes' indexes, built from their FASTA files by
+# tests/build_indexes.sh (bwa-mem2's, bowtie2's, and bwa's if someone builds it)
+tests/*/*.bt2
+tests/*/*.fa.0123
+tests/*/*.fa.amb
+tests/*/*.fa.ann
+tests/*/*.fa.bwt
+tests/*/*.fa.bwt.2bit.64
+tests/*/*.fa.pac
+tests/*/*.fa.sa

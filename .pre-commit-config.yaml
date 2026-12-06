@@ -11,6 +11,8 @@ repos:
       - id: check-json
       - id: check-merge-conflict
       - id: debug-statements
+      - id: check-added-large-files
+        args: [--maxkb=5000]
   # What astral-sh/ruff-pre-commit's two hooks run, on the files they take.
   - repo: local
     hooks:
