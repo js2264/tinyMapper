@@ -7,7 +7,9 @@ dependencies:
   # Alignment
   - bwa-mem2
   - bowtie2
-  - star
+  # bioconda's builds of 2.7.11b need htslib older than 1.25: without this
+  # floor, the solver takes the newest samtools, and STAR 2.7.10b.
+  - star>=2.7.11b
   # SAM/BAM processing
   - samtools>1.23
   # Coverage tracks and peak calling
