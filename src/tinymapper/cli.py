@@ -225,9 +225,12 @@ click.rich_click.OPTION_GROUPS = {
     "-ba",
     "--balance",
     "balance_opts",
-    default="--cis-only --min-nnz 3 --mad-max 7",
-    show_default=True,
-    help="Balancing options for cooler zoomify.",
+    default="",
+    help=(
+        "Arguments of cooler balance, which balances each resolution of the .mcool, given "
+        "to hicstuff pipeline as --balancing-args; those of --hicstuff win "
+        "(default: none, cooler balance's defaults)."
+    ),
 )
 # ---- MNase ----
 @click.option(

@@ -451,6 +451,21 @@ def test_hic_mapped_with_bowtie2_needs_its_index(tmp_path):
     assert len([c for c in cmds if c.startswith("cp ") and ".bt2" in c]) == 6
 
 
+def test_hic_balances_with_the_arguments_of_balance(tmp_path):
+    """Without --balance, hicstuff balances with cooler balance's defaults;
+    with it, cooler balance takes its arguments."""
+    runs = {name: tmp_path / name for name in ("default", "balance")}
+    for run in runs.values():
+        run.mkdir()
+    (default,) = [
+        c for c in _dry_run_commands(runs["default"], "hic") if c.startswith("hicstuff pipeline ")
+    ]
+    assert "--balancing-args" not in default
+    cmds = _dry_run_commands(runs["balance"], "hic", balance_opts="--cis-only --min-nnz 3")
+    (pipeline,) = [c for c in cmds if c.startswith("hicstuff pipeline ")]
+    assert "--balancing-args '--cis-only --min-nnz 3' " in pipeline
+
+
 # ------------------------------------------------------------------ #
 #  The statistics (dry-run)                                            #
 # ------------------------------------------------------------------ #

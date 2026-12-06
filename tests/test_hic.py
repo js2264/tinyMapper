@@ -16,6 +16,7 @@ from tinymapper.modes.hic import (
     check_hicstuff,
     glob_escape,
     hicstuff_aligner,
+    hicstuff_balancing,
     hicstuff_mapping,
     hicstuff_version,
     remove_hicstuff_tmp,
@@ -53,6 +54,34 @@ def test_the_aligner_of_hicstuff_s_options(options, aligner):
 )
 def test_the_mapping_mode_of_hicstuff_s_options(options, mapping):
     assert hicstuff_mapping(options) == mapping
+
+
+@pytest.mark.parametrize(
+    ("options", "balance", "option"),
+    [
+        ("--mapping 5spm", "", ""),
+        ("--mapping 5spm", "  ", ""),
+        ("--mapping 5spm", "--cis-only --min-nnz 3", "--balancing-args '--cis-only --min-nnz 3' "),
+        ("--mapping 5spm", "--mad-max 7", "--balancing-args '--mad-max 7' "),
+    ],
+)
+def test_the_balancing_arguments_of_balance(options, balance, option):
+    """--balance goes to cooler balance through hicstuff's --balancing-args;
+    empty, it adds nothing, and hicstuff balances with cooler's defaults."""
+    assert hicstuff_balancing(options, balance) == option
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        "--mapping 5spm -B '--mad-max 5'",
+        "--mapping 5spm --balancing-args '--mad-max 5'",
+        "--mapping 5spm --balancing-args='--mad-max 5'",
+    ],
+)
+def test_hicstuff_s_balancing_arguments_win_over_balance(options, caplog):
+    assert hicstuff_balancing(options, "--cis-only") == ""
+    assert "--balance is not used" in caplog.text
 
 
 @pytest.fixture

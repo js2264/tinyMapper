@@ -544,6 +544,58 @@ def test_hic_bowtie2():
     assert not list((output / "tmp").glob("testHiC^*"))
 
 
+#: The balancing arguments of each resolution of a .mcool, as cooler balance
+#: stores them beside its weights.
+_WEIGHTS = """\
+import sys
+
+import h5py
+
+with h5py.File(sys.argv[1], "r") as mcool:
+    for resolution, group in mcool["resolutions"].items():
+        attrs = group["bins"]["weight"].attrs
+        print(resolution, bool(attrs["cis_only"]), int(attrs["min_nnz"]), int(attrs["mad_max"]))
+"""
+
+
+@requires_env
+def test_hic_balance():
+    """--balance reaches cooler balance, as hicstuff's --balancing-args: each
+    resolution of the .mcool is balanced with its arguments."""
+    output = TESTS_RESULTS_DIR / "hic_balance"
+    result = _run(
+        [
+            "-m",
+            "HiC",
+            "-s",
+            _sample("testHiC"),
+            "-g",
+            _genome("R64-1-1/R64-1-1"),
+            "--binning",
+            "2000",
+            "--restriction",
+            "DpnII,HinfI",
+            "--balance",
+            "--cis-only --min-nnz 3 --mad-max 7",
+        ],
+        output,
+    )
+    assert result.returncode == 0, "HiC (--balance) failed"
+    (hicstuff_log,) = output.glob("testHiC^*.hicstuff_*.log")
+    assert "--balancing-args" in read_header(hicstuff_log)["cmd"]
+    (mcool,) = (output / "matrices" / "testHiC").glob("*.mcool")
+    weights = subprocess.run(
+        _in_env(["python", "-c", _WEIGHTS, str(mcool)]),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    )
+    rows = [line.split()[1:] for line in weights.stdout.splitlines()]
+    assert rows
+    assert all(row == ["True", "3", "7"] for row in rows)
+
+
 @requires_env
 def test_dry_run():
     """A dry run lists its commands in its log, and writes no report."""

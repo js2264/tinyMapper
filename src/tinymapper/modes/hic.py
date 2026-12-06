@@ -61,6 +61,22 @@ def hicstuff_mapping(hicstuff_opts: str) -> str:
     return mapping.lower() if mapping else "normal"
 
 
+def hicstuff_balancing(hicstuff_opts: str, balance_opts: str) -> str:
+    """The option of ``hicstuff pipeline`` that gives --balance's arguments to
+    ``cooler balance``, ready for its command line: ``--balancing-args``.
+    Nothing when --balance is empty (cooler balance's defaults), or when the
+    --hicstuff options give their own, which win."""
+    if not balance_opts.strip():
+        return ""
+    if _option(shlex.split(hicstuff_opts), "--balancing-args", "-B") is not None:
+        logger.warning(
+            "--hicstuff gives hicstuff its own --balancing-args: --balance is not used (%s)",
+            balance_opts,
+        )
+        return ""
+    return f"--balancing-args {shlex.quote(balance_opts)} "
+
+
 def hicstuff_aligner(hicstuff_opts: str) -> str:
     """The aligner that ``hicstuff pipeline`` runs with these options: bwa in
     mapping mode 5spm, else its --aligner, else bowtie2 (hicstuff's default)."""
@@ -184,6 +200,7 @@ def _run_hicstuff(
         f"--prefix {prefix} "
         f"--tmpdir {paths.hicstuff_tmp_dir} "
         f"{spec.hicstuff_opts} "
+        f"{hicstuff_balancing(spec.hicstuff_opts, spec.balance_opts)}"
         f"--force "
         f"--no-cleanup "
         f"--binning {spec.binning} "

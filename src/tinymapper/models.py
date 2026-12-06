@@ -72,7 +72,9 @@ class JobSpec(BaseModel):
     hicstuff_opts: str = "--mapping 5spm --duplicates --filter --plot --no-cleanup"
     restriction: str = "HpaII,HinfI"
     binning: str = "500"
-    balance_opts: str = "--cis-only --min-nnz 3 --mad-max 7"
+    # cooler balance's arguments, as hicstuff's --balancing-args: none by
+    # default, cooler balance's defaults (unused before 0.15.0).
+    balance_opts: str = ""
 
     # ---- MNase-specific ----
     mnase_sizes: str = "130,200"
@@ -215,7 +217,8 @@ class JobSpec(BaseModel):
             args += ["--hicstuff", self.hicstuff_opts]
             args += ["--restriction", self.restriction]
             args += ["--binning", self.binning]
-            args += ["--balance", self.balance_opts]
+            if self.balance_opts:
+                args += ["--balance", self.balance_opts]
         if self.mode == TinyMapperMode.mnase:
             args += ["--MNaseSizes", self.mnase_sizes]
         if self.extend_reads_len is not None:
