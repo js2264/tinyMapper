@@ -1,38 +1,89 @@
 [build-system]
-requires = ["hatchling"]
+# 1.27 is the first hatchling that writes PEP 639 license metadata.
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "tinymapper"
 version = "0.14.25"
-description = "Map and process ChIP-seq, RNA-seq, ATAC-seq, MNase-seq, HiC and shotgun reads"
+description = "Map and process ChIP-seq, RNA-seq, ATAC-seq, MNase-seq, Hi-C and shotgun reads."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "GPL-3.0" }
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Jacques Serizay" },
+]
+maintainers = [
+    { name = "Jacques Serizay" },
+]
+keywords = ["chip-seq", "rna-seq", "atac-seq", "mnase-seq", "hi-c"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+]
+# Every runtime dependency has a floor, and every floor a reason, the oldest
+# version the bounds job passes with (CONVENTIONS.md § 3).
 dependencies = [
-    "conda-lock>=4.0.0",
     "pydantic>=2.0",
-    "rich-click>=1.6",
+    # 1.8.6 is the first that works with click 8.2 and newer, which pass
+    # make_metavar a context.
+    "rich-click>=1.8.6",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
+# Never published (CONVENTIONS.md § 2): `uv sync` installs dev.
 dev = [
-    "pytest>=7.0",
-    "pytest-cov>=4.0",
-    "ruff>=0.4",
+    # Locks env/tinymapper.yaml into env/conda-lock.yml (docs/contributing.md).
+    # 4.1.0 reads the PyPI-to-conda name mapping where it now is: 4.0's is gone.
+    # It needs Python 3.11, and only the maintainer who locks runs it.
+    "conda-lock>=4.1.0; python_full_version >= '3.11'",
+    "pytest>=8",
+    "pytest-cov>=6",
+    "ruff>=0.15.12",
 ]
+
+[project.urls]
+Homepage = "https://github.com/js2264/tinyMapper"
+Documentation = "https://js2264.github.io/tinyMapper/"
+Repository = "https://github.com/js2264/tinyMapper"
+Changelog = "https://js2264.github.io/tinyMapper/changelog/"
+Issues = "https://github.com/js2264/tinyMapper/issues"
 
 [project.scripts]
 tinymapper = "tinymapper.cli:cli"
 
-[tool.hatch.build.targets.sdist]
-exclude = ["tests/"]
-
 [tool.hatch.build.targets.wheel]
 packages = ["src/tinymapper"]
 
+# The legacy command, installed beside tinymapper: Slurm scripts and
+# autotinymapper call it.
 [tool.hatch.build.targets.wheel.shared-scripts]
 "data/tinyMapper.sh" = "tinyMapper.sh"
+
+[tool.hatch.build.targets.sdist]
+# The sources, README, LICENSE, CITATION.cff and the changelog: what packagers
+# build from. Repository tooling, media and the tests stay out.
+exclude = [
+    "/.github",
+    "/uv.lock",
+    "/.pre-commit-config.yaml",
+    "/Makefile",
+    "/AGENTS.md",
+    "/benchmarks",
+    "/docs/images",
+    # tests/ holds 74 MB of genomes and reads, and its tests run conda's programs
+    "/tests",
+]
 
 [tool.ruff]
 line-length = 100

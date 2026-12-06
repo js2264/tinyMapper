@@ -1,0 +1,55 @@
+# Changes here are overwritten by `uvx copier update`: answer again there.
+_commit: v0.2.2
+_src_path: gh:js2264/chromokit
+authors:
+-   name: Jacques Serizay
+bioconda: false
+cli: scripts
+command: tinymapper
+compiled_dependencies: false
+default_branch: master
+description: Map and process ChIP-seq, RNA-seq, ATAC-seq, MNase-seq, Hi-C and shotgun
+    reads.
+distribution: tinymapper
+docs_url: https://js2264.github.io/tinyMapper/
+docstring_style: numpy
+doi: ''
+entry_point: tinymapper.cli:cli
+formats_page: formats.md
+gpu: false
+image: false
+install_run: 'cli tinymapper-report tests/report/run --outdir "$RUNNER_TEMP/report"
+
+    ls "$RUNNER_TEMP/report"
+
+    '
+install_source_builds: {}
+keywords:
+- chip-seq
+- rna-seq
+- atac-seq
+- mnase-seq
+- hi-c
+license: GPL-3.0-or-later
+line_length: 100
+maintainers: []
+next_python_apt: ''
+owner: js2264
+package: tinymapper
+paper: null
+project_name: tinymapper
+pypi_only: false
+python_dev: '3.13'
+python_max: '3.14'
+released: '2026-05-19'
+repository: tinyMapper
+ruff_version: 0.15.12
+sdist_test_data: false
+sdist_test_data_reason: tests/ holds 74 MB of genomes and reads, and its tests run conda's programs
+src_layout: true
+status: 4 - Beta
+test_apt: ''
+test_data: tests
+ty_required: false
+version: 0.14.25
+version_module: ''
