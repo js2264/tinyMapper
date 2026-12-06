@@ -203,11 +203,18 @@ jobs:
 
   # Every mode on the test data, with the programs pip cannot install
   # (bwa-mem2, STAR, samtools, deepTools, MACS3, hicstuff...), in the micromamba
-  # environment that env/conda-lock.yml locks.
+  # environment that env/conda-lock.yml locks. The weekly run adds a leg
+  # against hicstuff's default branch (CONVENTIONS.md § 22), allowed to fail:
+  # tinymapper's Hi-C mode runs hicstuff's command line.
   test_commands:
-    name: Integration tests
+    name: Integration tests, hicstuff ${{ matrix.hicstuff }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    continue-on-error: ${{ matrix.hicstuff != 'locked' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        hicstuff: ${{ fromJSON(github.event_name == 'schedule' && '["locked", "default-branch"]' || '["locked"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -235,6 +242,10 @@ jobs:
           micromamba run -n tinymapper python -m pip install --no-deps -e .
           micromamba run -n tinymapper python -m pip install "pytest>=8" "pytest-cov>=6"
 
+      - name: hicstuff's default branch in it
+        if: matrix.hicstuff == 'default-branch'
+        run: micromamba run -n tinymapper python -m pip install "git+https://github.com/koszullab/hicstuff"
+
       - name: What it holds
         run: |
           micromamba run -n tinymapper hicstuff --version
@@ -249,7 +260,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: integration
+          name: integration-hicstuff-${{ matrix.hicstuff }}
           path: |
             ${{ runner.temp }}/tinymapper_env.yaml
             ${{ runner.temp }}/tinymapper_pip.txt
