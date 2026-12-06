@@ -451,10 +451,12 @@ class TinyMapperRunner:
         p = self.paths
         for path in [
             p.sample_aligned_genome,
+            p.sample_aligned_calibration,
             p.sample_non_aligned_calibration,
             p.sample_non_aligned_genome_aligned_calibration,
             p.sample_non_aligned_calibration_aligned_genome,
             p.input_aligned_genome,
+            p.input_aligned_calibration,
             p.input_non_aligned_calibration,
             p.input_non_aligned_genome_aligned_calibration,
             p.input_non_aligned_calibration_aligned_genome,

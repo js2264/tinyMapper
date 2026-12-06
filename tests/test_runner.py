@@ -528,3 +528,36 @@ def test_a_run_never_takes_the_log_of_another(tmp_path, monkeypatch):
     assert taken.read_text() == "another run's log\n"
     assert runner.paths.logfile != taken
     assert runner.paths.logfile.read_text().startswith("## tinymapper: v")
+
+
+# ------------------------------------------------------------------ #
+#  Intermediate files                                                  #
+# ------------------------------------------------------------------ #
+
+
+@pytest.mark.parametrize("keep", [False, True])
+def test_a_calibrated_run_removes_its_spike_in_alignments(tmp_path, keep):
+    """The alignments of every read to the spike-in genome serve only to find
+    the reads it does not hold: a run removes them, unless --keepIntermediate."""
+    spec = JobSpec(
+        mode="chip",
+        sample=str(tmp_path / "reads" / "JS001"),
+        input=str(tmp_path / "reads" / "JS002"),
+        calibration=str(tmp_path / "genome" / "CBS138"),
+        genome=str(tmp_path / "genome" / "W303"),
+        output=tmp_path / "results",
+        hash="TSTRUN",
+        keep_intermediate=keep,
+    )
+    runner = TinyMapperRunner(spec)
+    spikein = tmp_path / "results" / "bam" / "spikein"
+    sams = [
+        spikein / "JS001" / "JS001^mapped_CBS138^TSTRUN.sam",
+        spikein / "JS002" / "JS002^mapped_CBS138^TSTRUN.sam",
+    ]
+    assert sams == [runner.paths.sample_aligned_calibration, runner.paths.input_aligned_calibration]
+    for sam in sams:
+        sam.parent.mkdir(parents=True, exist_ok=True)
+        sam.touch()
+    runner._cleanup_intermediates()
+    assert [sam.exists() for sam in sams] == [keep, keep]

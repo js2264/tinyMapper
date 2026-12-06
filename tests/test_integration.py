@@ -301,15 +301,17 @@ def test_chip_with_input_and_calibration():
             _genome("R64-1-1/R64-1-1"),
             "--calibration",
             _genome("CBS138/CBS138"),
-            "-k",
         ],
         TESTS_RESULTS_DIR / "chip_with_input_and_calibration",
     )
     assert result.returncode == 0, "ChIP (sample + input + calibration) failed"
-    sections = _check_run(TESTS_RESULTS_DIR / "chip_with_input_and_calibration", "testChIP", "ChIP")
+    output = TESTS_RESULTS_DIR / "chip_with_input_and_calibration"
+    sections = _check_run(output, "testChIP", "ChIP")
     calibration = sections["calibration"]
     assert calibration["spikein"] == "CBS138"
     assert float(calibration["scaling_factor"]) > 0
+    # Without --keepIntermediate, the alignments go: the spike-in's too
+    assert not list(output.rglob("*.sam"))
 
 
 @skip_on_ci
