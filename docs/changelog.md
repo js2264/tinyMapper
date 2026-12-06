@@ -7,6 +7,8 @@ came without notes: their sections are summed up from the history.
 
 ## Unreleased
 
+## [0.15.1] - 2026-12-06
+
 ### Fixed
 
 - **tinymapper accepts older pydantic, PyYAML and rich-click again:** it
