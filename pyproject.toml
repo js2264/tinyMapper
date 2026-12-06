@@ -47,9 +47,12 @@ dev = [
     # 4.1.0 reads the PyPI-to-conda name mapping where it now is: 4.0's is gone.
     # It needs Python 3.11, and only the maintainer who locks runs it.
     "conda-lock>=4.1.0; python_full_version >= '3.11'",
+    "diff-cover>=9",
+    "pre-commit>=4",
     "pytest>=8",
     "pytest-cov>=6",
     "ruff>=0.15.12",
+    "ty>=0.0.38",
 ]
 
 [project.urls]
@@ -90,16 +93,33 @@ line-length = 100
 target-version = "py310"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+# An explicit list, so that upgrading ruff never changes the rules.
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
 ignore = [
-    "E501",
-    "B008",
+    "E501",  # the formatter wraps code; long strings and docstrings are allowed
+    # The help and the docstrings write × and – on purpose ("bamCoverage × 3").
+    "RUF001",
+    "RUF002",
+    "RUF003",
 ]
 
-[tool.ruff.format]
-quote-style = "double"
-
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
 
 [tool.pytest.ini_options]
+minversion = "8"
 testpaths = ["tests"]
-addopts = "--cov=tinymapper --cov-report=term-missing --cov-fail-under=60"
+xfail_strict = true
+addopts = [
+    "-ra",
+    "--strict-config",
+    "--strict-markers",
+    "--cov=tinymapper",
+    "--cov-report=term-missing",
+    "--cov-report=xml",
+]
+
+[tool.coverage.report]
+# CONVENTIONS.md § 13, which Codecov checks too (.github/codecov.yml). It was
+# 60 % until 0.15.0, whose tests cover the report, the logs and Hi-C's commands.
+fail_under = 80

@@ -1,18 +1,30 @@
+# CONVENTIONS.md § 5. ruff is the ruff of uv.lock: its hooks run it with `uv run --locked`, so a
+# Dependabot bump of it needs no second edit here.
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: v6.0.0
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-toml
+      - id: check-json
       - id: check-merge-conflict
       - id: debug-statements
-
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.11.8
+  # What astral-sh/ruff-pre-commit's two hooks run, on the files they take.
+  - repo: local
     hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --locked ruff check --force-exclude --fix
+        language: system
+        types_or: [python, pyi, jupyter]
+        require_serial: true
       - id: ruff-format
-        args: [--exit-non-zero-on-format]
-      - id: ruff
-        args: [--fix, --exit-non-zero-on-fix]
+        name: ruff format
+        entry: uv run --locked ruff format --force-exclude
+        language: system
+        # Not Markdown: the locked ruff formats it in preview mode only, and
+        # fails on any Markdown file otherwise.
+        types_or: [python, pyi, jupyter]
+        require_serial: true

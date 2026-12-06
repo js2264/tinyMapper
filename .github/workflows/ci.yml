@@ -1,88 +1,259 @@
 name: CI
 
+# CONVENTIONS.md § 6: lint, test on every supported Python, the dependency
+# bounds, and the wheel installed as a user installs it. On pushes to master, every pull request, by hand and every
+# week. release.yml does not run it again on a tag (CONVENTIONS.md § 14).
 on:
   push:
-    branches: [master, devel]
+    branches: [master]
+    # The tag's release job, below, until release.yml replaces it
     tags: ["v*.*.*"]
   pull_request:
-    branches: [master, devel]
+  workflow_dispatch:
+  schedule:
+    # Weekly: the bounds job is the early warning for upstream releases that
+    # land between two lock updates (CONVENTIONS.md § 7).
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+# A newer push cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint:
-    name: Lint (ruff)
+    name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
         with:
-          enable-cache: true
+          persist-credentials: false
 
-      - name: Install package with dev dependencies
-        run: uv sync --extra dev --frozen
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
-      - name: ruff check
-        run: uv run ruff check src/ tests/
+      - name: uv.lock is up to date
+        run: uv lock --check
 
-      - name: ruff format
-        run: uv run ruff format --check src/ tests/
+      - name: ruff
+        run: |
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+
+      - name: ty
+        # Advisory until the repository's existing diagnostics are fixed (CONVENTIONS.md § 5).
+        continue-on-error: true
+        run: uv run --locked ty check src
+
+      # zizmor's online audits (impostor commits, known-vulnerable actions)
+      # read the actions' repositories with the job's token.
+      - name: The workflows (actionlint, zizmor)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uvx --from actionlint-py==1.7.12.25 --with shellcheck-py==0.11.0.1 actionlint
+          uvx zizmor==1.33.1 .github/workflows
 
   test:
-    name: pytest / Python ${{ matrix.python-version }}
-    runs-on: ubuntu-latest
-    needs: lint
+    name: Test, Python ${{ matrix.python-version }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    # GitHub cancels a job that waits 15 minutes for a runner, as macOS ones
+    # sometimes do: retry-jobs-without-runner.yml re-runs them, and skips them
+    # here on its second re-run, so that CI does not fail for want of a runner.
+    # Re-runs started by hand always run.
+    if: github.triggering_actor != 'github-actions[bot]' || fromJSON(github.run_attempt) < 3
+    # The next Python is allowed to fail.
+    continue-on-error: ${{ matrix.experimental == true }}
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
-
+        os: [ubuntu-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: macos-latest
+            python-version: "3.14"
+          # The next Python, built from source where it has no wheel yet.
+          - os: ubuntu-latest
+            python-version: "3.15"
+            experimental: true
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
         with:
-          enable-cache: true
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install package with dev dependencies
-        run: uv sync --extra dev --frozen
+      - name: The locked environment
+        run: uv sync --locked
 
-      - name: Run tests
-        run: uv run pytest tests/ -v --cov=tinymapper --cov-report=term-missing
+      - name: The command runs
+        run: uv run --locked tinymapper --version
 
-  test_commands:
-    name: Integration tests / micromamba
-    runs-on: ubuntu-latest
-    needs: lint
-    steps:
-      - uses: actions/checkout@v4
+      - name: The tests, with coverage
+        run: uv run --locked pytest
 
-      - uses: mamba-org/setup-micromamba@v3
+      # One leg only: the newest Python, on Linux.
+      - name: Coverage to Codecov
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
-          environment-file: env/conda-lock.yml
-          environment-name: tinymapper
-          init-shell: bash
-          cache-environment: true
+          files: coverage.xml
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
-      - name: Reinstall local package with dev dependencies
-        run: pip install -e .[dev]
-        shell: micromamba-shell {0}
+  # `test` installs from uv.lock, so it never sees a dependency release newer
+  # than the lock, nor one older than it. This job re-resolves the project at
+  # each end of its declared ranges and runs the suite there: a floor that no
+  # longer works fails it, and so does an upstream release.
+  bounds:
+    name: ${{ matrix.bound }} dependencies, Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - bound: lowest
+            resolution: lowest-direct
+            python-version: "3.10"
+          - bound: highest
+            resolution: highest
+            python-version: "3.14"
+    env:
+      # Every uv command must see the same mode: `uv sync` re-locks when the
+      # lockfile's resolution mode differs from the requested one, so setting
+      # it on `uv lock` alone is silently undone by the next step.
+      UV_RESOLUTION: ${{ matrix.resolution }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - name: Run tests under micromamba env
-        run: pytest tests/test_integration.py -v --cov
-        shell: micromamba-shell {0}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: ${{ matrix.python-version }}
 
-      - name: Create micromamba environment file
-        run: micromamba env export -n tinymapper > tinymapper_env.yaml
+      - name: Re-resolve at the ${{ matrix.bound }} bound, ignoring uv.lock
+        run: uv lock --upgrade
 
-      - name: Upload micromamba environment as artifact
+      - name: The environment
+        run: uv sync
+
+      - name: What it installed
+        run: uv pip list
+
+      - name: The tests
+        run: uv run pytest -q --no-cov
+
+  # The wheel installed as a user installs it: pip, a fresh environment, wheels
+  # only.
+  install:
+    name: Install, ${{ matrix.os }}, Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    # See the test job: a macOS cell that gets no runner twice is skipped.
+    if: github.triggering_actor != 'github-actions[bot]' || fromJSON(github.run_attempt) < 3
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+        python-version: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # The package's own wheel first, so that --only-binary applies to its
+      # dependencies only.
+      - name: The wheel
+        run: python -m pip wheel --no-deps --wheel-dir dist .
+
+      # Fails if a dependency has no wheel in any version the package allows.
+      - name: Installed from wheels, in a fresh environment
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --only-binary :all: dist/*.whl
+
+      - name: Every command answers --help, and tinymapper --version
+        run: |
+          venv="$RUNNER_TEMP/venv"
+          run() { "$@"; }
+          "$venv/bin/python" - > "$RUNNER_TEMP/scripts.txt" <<'PYTHON'
+          from importlib.metadata import distribution
+          for entry in distribution("tinymapper").entry_points:
+              if entry.group == "console_scripts":
+                  print(entry.name)
+          PYTHON
+          while read -r script; do
+            echo "$script --help"
+            run "$venv/bin/$script" --help > /dev/null
+          done < "$RUNNER_TEMP/scripts.txt"
+          run "$venv/bin/tinymapper" --version
+
+  # Every mode on the test data, with the programs pip cannot install
+  # (bwa-mem2, STAR, samtools, deepTools, MACS3, hicstuff...), in the micromamba
+  # environment that env/conda-lock.yml locks.
+  test_commands:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # From conda-forge, checked against its hash: a third-party action would
+      # be pinned to a commit (CONVENTIONS.md § 6), and this needs none.
+      - name: micromamba
+        run: |
+          mkdir -p "$RUNNER_TEMP/micromamba"
+          cd "$RUNNER_TEMP/micromamba"
+          curl -fsSL --retry 3 -o micromamba.tar.bz2 \
+            https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.10.0-0.tar.bz2
+          echo "9a97976244929bbae28fb1fae504e74a3e7e6d1932870e3a03321f01b7fbd07b  micromamba.tar.bz2" |
+            sha256sum --check -
+          tar -xjf micromamba.tar.bz2 bin/micromamba
+          echo "$RUNNER_TEMP/micromamba/bin" >> "$GITHUB_PATH"
+          echo "MAMBA_ROOT_PREFIX=$RUNNER_TEMP/micromamba/root" >> "$GITHUB_ENV"
+
+      - name: The locked environment
+        run: micromamba create --yes --name tinymapper --file env/conda-lock.yml
+
+      - name: This checkout of tinymapper in it, and pytest
+        run: |
+          micromamba run -n tinymapper python -m pip install --no-deps -e .
+          micromamba run -n tinymapper python -m pip install "pytest>=8" "pytest-cov>=6"
+
+      - name: What it holds
+        run: |
+          micromamba run -n tinymapper hicstuff --version
+          micromamba env export -n tinymapper > "$RUNNER_TEMP/tinymapper_env.yaml"
+          micromamba run -n tinymapper python -m pip list > "$RUNNER_TEMP/tinymapper_pip.txt"
+
+      # Coverage is the test job's: these tests run tinymapper in a subprocess.
+      - name: The integration tests
+        run: micromamba run -n tinymapper python -m pytest tests/test_integration.py -v --no-cov
+
+      - name: The environment
+        if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: tinymapper_env.yaml
-          path: tinymapper_env.yaml
-          overwrite: true
-          archive: false
+          name: integration
+          path: |
+            ${{ runner.temp }}/tinymapper_env.yaml
+            ${{ runner.temp }}/tinymapper_pip.txt
+          if-no-files-found: ignore
 
   release:
     name: GitHub Release

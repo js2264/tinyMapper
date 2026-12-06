@@ -136,13 +136,18 @@ def _run(args: list[str], output_dir: Path) -> subprocess.CompletedProcess[str]:
     """Run tinymapper with *args*, via the micromamba env or directly."""
     output_dir.mkdir(parents=True, exist_ok=True)
     if _USE_ENV:
-        cmd = (
-            ["micromamba", "run", "-n", ENV_NAME, "tinymapper"]
-            + args
-            + ["--output", str(output_dir)]
-        )
+        cmd = [
+            "micromamba",
+            "run",
+            "-n",
+            ENV_NAME,
+            "tinymapper",
+            *args,
+            "--output",
+            str(output_dir),
+        ]
     else:
-        cmd = ["tinymapper"] + args + ["--output", str(output_dir)]
+        cmd = ["tinymapper", *args, "--output", str(output_dir)]
     print(f"Running command: {' '.join(cmd)}")
     return subprocess.run(
         cmd,
