@@ -17,6 +17,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Move uv.lock, and a requirement only when a release falls outside it:
+    # the floors stay the lowest versions that work, which the bounds job
+    # tests, instead of rising to each new release.
+    versioning-strategy: "increase-if-necessary"
     open-pull-requests-limit: 5
     groups:
       uv-minor-and-patch:

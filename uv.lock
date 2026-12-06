@@ -2826,9 +2826,9 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "jinja2", specifier = ">=3.1" },
-    { name = "pydantic", specifier = ">=2.14.4" },
-    { name = "pyyaml", specifier = ">=6.0.4" },
-    { name = "rich-click", specifier = ">=1.9.9" },
+    { name = "pydantic", specifier = ">=2.0" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "rich-click", specifier = ">=1.8.6" },
 ]
 
 [package.metadata.requires-dev]

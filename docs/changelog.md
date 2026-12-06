@@ -7,6 +7,17 @@ came without notes: their sections are summed up from the history.
 
 ## Unreleased
 
+### Fixed
+
+- **tinymapper accepts older pydantic, PyYAML and rich-click again:** it
+  asks for `pydantic>=2.0`, `pyyaml>=6.0` and `rich-click>=1.8.6`, the
+  oldest its tests pass with. 0.15.0 asked for their newest releases,
+  `pydantic>=2.14.4`, `pyyaml>=6.0.4` and `rich-click>=1.9.9`, which an
+  automated update of its dependencies had raised its requirements to.
+  Installed by pip in the conda environment, it put a second copy of them
+  over conda's, and conda-forge has no PyYAML 6.0.4 to package it with.
+  ([#10](https://github.com/js2264/tinyMapper/pull/10))
+
 ## [0.15.0] - 2026-12-06
 
 ### Breaking changes
