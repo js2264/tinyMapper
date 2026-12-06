@@ -43,6 +43,7 @@ dependencies = [
 [dependency-groups]
 # Never published (CONVENTIONS.md § 2): `uv sync` installs dev.
 dev = [
+    "bump-my-version>=1.2",
     # Locks env/tinymapper.yaml into env/conda-lock.yml (docs/contributing.md).
     # 4.1.0 reads the PyPI-to-conda name mapping where it now is: 4.0's is gone.
     # It needs Python 3.11, and only the maintainer who locks runs it.
@@ -123,3 +124,53 @@ addopts = [
 # CONVENTIONS.md § 13, which Codecov checks too (.github/codecov.yml). It was
 # 60 % until 0.15.0, whose tests cover the report, the logs and Hi-C's commands.
 fail_under = 80
+
+[tool.bumpversion]
+current_version = "0.14.25"
+commit = true
+tag = true
+tag_name = "v{new_version}"
+message = "chore(release): v{new_version}"
+allow_dirty = false
+
+# The package's own entries: the name anchors the search, keeping it off
+# current_version above and off the other packages of uv.lock.
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = "name = \"tinymapper\"\nversion = \"{current_version}\""
+replace = "name = \"tinymapper\"\nversion = \"{new_version}\""
+
+[[tool.bumpversion.files]]
+filename = "uv.lock"
+search = "name = \"tinymapper\"\nversion = \"{current_version}\""
+replace = "name = \"tinymapper\"\nversion = \"{new_version}\""
+
+[[tool.bumpversion.files]]
+# The version the documentation's header and footer show.
+filename = "zensical.toml"
+search = 'release = "{current_version}"'
+replace = 'release = "{new_version}"'
+
+[[tool.bumpversion.files]]
+# The Unreleased entries become this version's section, under a fresh Unreleased.
+filename = "docs/changelog.md"
+search = "## Unreleased"
+replace = "## Unreleased\n\n## [{new_version}] - {now:%Y-%m-%d}"
+
+[[tool.bumpversion.files]]
+# The release the conda environment installs, which env/conda-lock.yml locks
+# once it is on PyPI (docs/contributing.md).
+filename = "env/tinymapper.yaml"
+search = "tinymapper=={current_version}"
+replace = "tinymapper=={new_version}"
+
+[[tool.bumpversion.files]]
+filename = "CITATION.cff"
+search = 'version: "{current_version}"'
+replace = 'version: "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "CITATION.cff"
+regex = true
+search = 'date-released: "\d{{4}}-\d{{2}}-\d{{2}}"'
+replace = 'date-released: "{now:%Y-%m-%d}"'

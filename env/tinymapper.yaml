@@ -24,7 +24,9 @@ dependencies:
   - mawk
   - tree
   - java-jdk
-  # Python package itself
+  # Python package itself: the release env/conda-lock.yml is locked for.
+  # bump-my-version moves it; lock again once the release is on PyPI
+  # (docs/contributing.md).
   - pip
   - pip:
-    - git+https://github.com/js2264/tinyMapper.git
+    - tinymapper==0.14.25
