@@ -1,0 +1,47 @@
+## tinymapper: v0.14.25 log file
+## date: 2026-12-05 23:09:48
+## cmd: tinymapper -m HiC -s tests/testHiC -g tests/R64-1-1/R64-1-1 --binning 2000 --restriction DpnII,HinfI -t 4 -o results
+## hash: QPQQCP
+## mode: HiC
+## sample: tests/testHiC
+## genome: tests/R64-1-1/R64-1-1
+## output: results
+## input:
+## calibration:
+## threads: 4
+## alignment:
+## filter: -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+## blacklist:
+## gsize: 13000000
+## duplicates: false
+## extend-reads:
+## hicstuff: --mapping 5spm --duplicates --filter --plot --no-cleanup
+## restriction: DpnII,HinfI
+## binning: 2000
+## balance: --cis-only --min-nnz 3 --mad-max 7
+## MNaseSizes: 130,200
+## as-single-end: false
+## keepIntermediate: false
+## dry-run: false
+---
+2026-12-05,23:09:48 :: INFO :: tinymapper v0.14.25: HiC run QPQQCP of tests/testHiC
+2026-12-05,23:09:48 :: INFO :: Reads: tests/testHiC_R1.fq.gz
+2026-12-05,23:09:48 :: INFO :: Log file: results/logs/testHiC.tinymapper_20261205230948.log; errors of the programs: results/logs/testHiC.tinymapper_20261205230948.err
+2026-12-05,23:09:48 :: INFO :: Copying genome index files for hicstuff into tmp/
+2026-12-05,23:09:48 :: INFO :: [EXEC] cp tests/R64-1-1/R64-1-1.fa results/tmp/testHiC^QPQQCP.genome.fasta
+2026-12-05,23:09:48 :: INFO :: No bwa index beside tests/R64-1-1/R64-1-1.fa (bwa index tests/R64-1-1/R64-1-1.fa makes one): hicstuff builds a temporary one for this run
+2026-12-05,23:09:48 :: INFO :: Running hicstuff pipeline
+2026-12-05,23:09:48 :: INFO :: [EXEC] hicstuff pipeline --threads 4 --enzyme DpnII,HinfI --outdir results --prefix testHiC^QPQQCP --tmpdir results/tmp/testHiC^QPQQCP --mapping 5spm --duplicates --filter --plot --no-cleanup --force --no-cleanup --binning 2000 --exclude Mito,chrM,MT --genome results/tmp/testHiC^QPQQCP.genome.fasta tests/testHiC_R1.fq.gz tests/testHiC_R2.fq.gz
+2026-12-05,23:10:14 :: INFO :: Generating distance law file
+2026-12-05,23:10:14 :: INFO :: [EXEC] hicstuff distancelaw --average -o results/testHiC^QPQQCP.ps.pdf -O results/testHiC^QPQQCP.ps.tsv --pairs results/testHiC^QPQQCP.valid_idx_pcrfree.pairs.gz
+2026-12-05,23:10:16 :: INFO :: Writing hicstuff's report of testHiC
+2026-12-05,23:10:16 :: INFO :: [EXEC] hicstuff report results --log 'results/testHiC^QPQQCP.hicstuff_20261205230952.log' --prefix testHiC --outdir results/matrices/testHiC --force
+2026-12-05,23:10:18 :: INFO :: Computing HiC coverage track
+2026-12-05,23:10:18 :: INFO :: [EXEC] samtools merge -@ 4 results/tmp/testHiC^QPQQCP.bam results/tmp/testHiC^QPQQCP/testHiC^QPQQCP.for.bam results/tmp/testHiC^QPQQCP/testHiC^QPQQCP.rev.bam
+2026-12-05,23:10:18 :: INFO :: [EXEC] samtools sort -@ 4 -T results/tmp/testHiC^QPQQCP_sorting results/tmp/testHiC^QPQQCP.bam | samtools markdup -@ 4 -r - - > results/tmp/testHiC^QPQQCP.sorted.bam
+2026-12-05,23:10:19 :: INFO :: [EXEC] bedtools genomecov -bg -scale 6.0606795233881625 -ibam results/tmp/testHiC^QPQQCP.sorted.bam | bedtools sort -i - > results/tmp/testHiC^QPQQCP.bg
+2026-12-05,23:10:20 :: INFO :: [EXEC] bedGraphToBigWig results/tmp/testHiC^QPQQCP.bg tests/R64-1-1/R64-1-1.chrom.sizes results/tracks/testHiC/testHiC^mapped_R64-1-1^QPQQCP.CPM.bw
+2026-12-05,23:10:20 :: WARNING :: juicer_tools not found — skipping .hic file generation
+2026-12-05,23:10:20 :: INFO :: Cleaning up HiC temporary files
+2026-12-05,23:10:20 :: INFO :: The report of testHiC: results/testHiC.report.txt, results/testHiC.report.html, results/testHiC.report_mqc.yaml
+2026-12-05,23:10:20 :: INFO :: Pipeline completed successfully: contact maps, pairs, track and reports written after 0h 0m 32s

@@ -11,17 +11,29 @@ The suite runs if *either* of the following conditions is met:
 The entire suite is skipped when neither condition is satisfied.
 
 Run from the repo root so that relative paths like ``tests/testChIP`` resolve
-correctly against the bundled test FASTQ files.
+correctly against the bundled test FASTQ files. The test genomes' indexes are
+built first, if they are not there (``tests/build_indexes.sh``).
+
+Each run is checked as CONVENTIONS.md §§ 11 and 12 say: its log,
+``logs/<sample>.tinymapper_<date>.log``, has hicstuff's header and a last line
+that says how long it took; its report, ``<sample>.report.txt``, reads back,
+with the numbers of its mode; and MultiQC merges the samples' rows.
 """
 
 from __future__ import annotations
 
+import csv
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
+
+from tinymapper._logging import read_header
+from tinymapper.report import read_sections
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -132,17 +144,40 @@ skip_on_ci = pytest.mark.skipif(
 # ---------------------------------------------------------------------------
 
 
+def _in_env(cmd: list[str]) -> list[str]:
+    """cmd, run in the micromamba environment when the tests use it."""
+    return ["micromamba", "run", "-n", ENV_NAME, *cmd] if _USE_ENV else cmd
+
+
+@pytest.fixture(scope="session", autouse=True)
+def genome_indexes():
+    """Build the test genomes' indexes, which git does not keep, if they are
+    not there."""
+    if _USE_ENV or _USE_DIRECT:
+        subprocess.run(
+            _in_env(["bash", str(TESTS_DIR / "build_indexes.sh"), "4"]),
+            check=True,
+            cwd=str(REPO_ROOT),
+            timeout=1200,
+        )
+
+
 def _run(args: list[str], output_dir: Path) -> subprocess.CompletedProcess[str]:
     """Run tinymapper with *args*, via the micromamba env or directly."""
     output_dir.mkdir(parents=True, exist_ok=True)
     if _USE_ENV:
-        cmd = (
-            ["micromamba", "run", "-n", ENV_NAME, "tinymapper"]
-            + args
-            + ["--output", str(output_dir)]
-        )
+        cmd = [
+            "micromamba",
+            "run",
+            "-n",
+            ENV_NAME,
+            "tinymapper",
+            *args,
+            "--output",
+            str(output_dir),
+        ]
     else:
-        cmd = ["tinymapper"] + args + ["--output", str(output_dir)]
+        cmd = ["tinymapper", *args, "--output", str(output_dir)]
     print(f"Running command: {' '.join(cmd)}")
     return subprocess.run(
         cmd,
@@ -154,6 +189,43 @@ def _run(args: list[str], output_dir: Path) -> subprocess.CompletedProcess[str]:
 
 def _sample(name: str) -> str:
     return str(TESTS_DIR / name)
+
+
+def _newest_log(output_dir: Path, sample: str) -> Path:
+    logs = sorted((output_dir / "logs").glob(f"{sample}.tinymapper_*.log"))
+    assert logs, f"no logs/{sample}.tinymapper_<date>.log in {output_dir}"
+    return logs[-1]
+
+
+def _check_run(output_dir: Path, sample: str, mode: str) -> dict:
+    """The run's log and report, as CONVENTIONS.md §§ 11 and 12 say; its
+    report's sections, as text."""
+    log = _newest_log(output_dir, sample)
+    assert re.fullmatch(rf"{re.escape(sample)}\.tinymapper_\d{{14}}\.log", log.name)
+    lines = log.read_text().splitlines()
+    assert re.fullmatch(r"## tinymapper: v\S+ log file", lines[0])
+    header = read_header(log)
+    assert header["mode"] == mode
+    assert re.fullmatch(r"[A-Z0-9]{6}", header["hash"])
+    assert header["cmd"].startswith("tinymapper ")
+    assert re.search(
+        r" :: INFO :: Pipeline completed successfully: .+ after \d+h \d+m \d+s$", lines[-1]
+    )
+    assert log.with_suffix(".err").is_file()
+
+    sections = read_sections(output_dir / f"{sample}.report.txt")
+    assert sections["report"]["sample"] == sample
+    assert sections["run"]["hash"] == header["hash"]
+    assert sections["run"]["mode"] == mode
+    reads = sections["reads"]
+    assert int(reads["reads"]) > 0
+    assert 0 < float(reads["mapped_pct"]) <= 100
+    assert 0 < float(reads["kept_pct"]) <= 100
+    mqc = yaml.safe_load((output_dir / f"{sample}.report_mqc.yaml").read_text())
+    assert mqc["id"] == "tinymapper"
+    assert list(mqc["data"]) == [sample]
+    assert (output_dir / f"{sample}.report.html").is_file()
+    return sections
 
 
 def _genome(name: str) -> str:
@@ -176,6 +248,9 @@ def test_chip_sample_only():
         TESTS_RESULTS_DIR / "chip_sample_only",
     )
     assert result.returncode == 0, "ChIP (sample only) failed"
+    sections = _check_run(TESTS_RESULTS_DIR / "chip_sample_only", "testChIP", "ChIP")
+    assert "input" not in sections
+    assert sections["peaks"]["peaks"] is not None
 
 
 @requires_env
@@ -197,6 +272,19 @@ def test_chip_with_input():
         TESTS_RESULTS_DIR / "chip_with_input",
     )
     assert result.returncode == 0, "ChIP (sample + input) failed"
+    output = TESTS_RESULTS_DIR / "chip_with_input"
+    sections = _check_run(output, "testChIP", "ChIP")
+    assert int(sections["input"]["reads"]) > 0
+    peaks = sections["peaks"]
+    assert peaks["peaks"] is not None
+    assert int(peaks["reads_in_peaks"]) <= int(peaks["reads_counted"])
+    # MultiQC names its MACS2 row after the sample, read on this line
+    xls = output / peaks["file"].replace("_peaks.narrowPeak", "_peaks.xls")
+    assert "# name = testChIP\n" in xls.read_text()
+    # samtools' statistics, under the sample's and the input's names
+    for name in ("testChIP", "testChIP.input"):
+        for kind in ("flagstat", "stats", "markdup"):
+            assert (output / "stats" / name / f"{name}.{kind}.txt").is_file()
 
 
 @requires_env
@@ -213,11 +301,17 @@ def test_chip_with_input_and_calibration():
             _genome("R64-1-1/R64-1-1"),
             "--calibration",
             _genome("CBS138/CBS138"),
-            "-k",
         ],
         TESTS_RESULTS_DIR / "chip_with_input_and_calibration",
     )
     assert result.returncode == 0, "ChIP (sample + input + calibration) failed"
+    output = TESTS_RESULTS_DIR / "chip_with_input_and_calibration"
+    sections = _check_run(output, "testChIP", "ChIP")
+    calibration = sections["calibration"]
+    assert calibration["spikein"] == "CBS138"
+    assert float(calibration["scaling_factor"]) > 0
+    # Without --keepIntermediate, the alignments go: the spike-in's too
+    assert not list(output.rglob("*.sam"))
 
 
 @skip_on_ci
@@ -228,6 +322,10 @@ def test_rna():
         TESTS_RESULTS_DIR / "rna",
     )
     assert result.returncode == 0, "RNA failed"
+    output = TESTS_RESULTS_DIR / "rna"
+    strands = _check_run(output, "testRNA", "RNA")["strands"]
+    assert int(strands["forward"]) + int(strands["reverse"]) > 0
+    assert (output / "stats" / "testRNA" / "testRNA.Log.final.out").is_file()
 
 
 @requires_env
@@ -247,6 +345,10 @@ def test_mnase():
         TESTS_RESULTS_DIR / "mnase",
     )
     assert result.returncode == 0, "MNase failed"
+    fragments = _check_run(TESTS_RESULTS_DIR / "mnase", "testMNase", "MNase")["fragments"]
+    assert int(fragments["pairs"]) > 0
+    assert (fragments["window_min_bp"], fragments["window_max_bp"]) == ("70", "250")
+    assert 0 < float(fragments["in_window_pct"]) <= 100
 
 
 @requires_env
@@ -266,6 +368,9 @@ def test_atac_paired():
         TESTS_RESULTS_DIR / "atac_paired",
     )
     assert result.returncode == 0, "ATAC (paired-end) failed"
+    sections = _check_run(TESTS_RESULTS_DIR / "atac_paired", "testATAC", "ATAC")
+    assert int(sections["fragments"]["median_bp"]) > 0
+    assert sections["peaks"]["peaks"] is not None
 
 
 @requires_env
@@ -294,6 +399,9 @@ def test_atac_single_end_with_extend():
         TESTS_RESULTS_DIR / "atac_single_end",
     )
     assert result.returncode == 0, "ATAC (single-end w/ extend) failed"
+    sections = _check_run(TESTS_RESULTS_DIR / "atac_single_end", "testATAC_se", "ATAC")
+    assert sections["reads"]["paired"] == "false"
+    assert sections["fragments"]["pairs"] is None
 
 
 @requires_env
@@ -315,6 +423,21 @@ def test_hic():
         TESTS_RESULTS_DIR / "hic",
     )
     assert result.returncode == 0, "HiC failed"
+    output = TESTS_RESULTS_DIR / "hic"
+    sections = _check_run(output, "testHiC", "HiC")
+    assert float(sections["hicstuff"]["trans_ratio"]) > 0
+    # hicstuff's report, under the sample's name, beside the contact maps
+    hicstuff = output / "matrices" / "testHiC"
+    assert sections["hicstuff"]["report"] == "matrices/testHiC/testHiC.report.html"
+    mqc = yaml.safe_load((hicstuff / "testHiC.report_mqc.yaml").read_text())
+    assert (mqc["id"], list(mqc["data"])) == ("hicstuff", ["testHiC"])
+    # The pipeline's own report, under <sample>^<hash>, is gone. With -k,
+    # hicstuff's temporary directory keeps its files, but not the bwa index it
+    # built there, as large as the genome's (without -k: test_hic_bowtie2)
+    assert not list(output.glob("testHiC^*.report*"))
+    (tmp,) = (output / "tmp").glob("testHiC^*")
+    assert list(tmp.glob("*.pairs"))
+    assert not [path for path in tmp.iterdir() if path.is_dir()]
 
 
 @requires_env
@@ -324,6 +447,7 @@ def test_shotgun():
         TESTS_RESULTS_DIR / "shotgun",
     )
     assert result.returncode == 0, "shotgun failed"
+    _check_run(TESTS_RESULTS_DIR / "shotgun", "testShotgun", "shotgun")
 
 
 @requires_env
@@ -362,6 +486,8 @@ def test_shotgun_as_se():
         TESTS_RESULTS_DIR / "shotgun",
     )
     assert result.returncode == 0, "shotgun (as se) failed"
+    sections = _check_run(TESTS_RESULTS_DIR / "shotgun", "testShotgun", "shotgun")
+    assert sections["run"]["as_single_end"] == "true"
 
 
 @requires_env
@@ -383,3 +509,191 @@ def test_shotgun_se():
         TESTS_RESULTS_DIR / "shotgun",
     )
     assert result.returncode == 0, "shotgun failed"
+    sections = _check_run(TESTS_RESULTS_DIR / "shotgun", "testShotgun_se", "shotgun")
+    assert sections["reads"]["paired"] == "false"
+
+
+@requires_env
+def test_hic_bowtie2():
+    """Hi-C mapped with bowtie2, as tinymapper did by default before 0.15.0."""
+    output = TESTS_RESULTS_DIR / "hic_bowtie2"
+    hicstuff = "--mapping iterative --duplicates --filter --plot --no-cleanup"
+    result = _run(
+        [
+            "-m",
+            "HiC",
+            "-s",
+            _sample("testHiC"),
+            "-g",
+            _genome("R64-1-1/R64-1-1"),
+            "--binning",
+            "2000",
+            "--restriction",
+            "DpnII,HinfI",
+            "--hicstuff",
+            hicstuff,
+        ],
+        output,
+    )
+    assert result.returncode == 0, "HiC (bowtie2) failed"
+    sections = _check_run(output, "testHiC", "HiC")
+    assert sections["run"]["hicstuff"] == hicstuff
+    (hicstuff_log,) = output.glob("testHiC^*.hicstuff_*.log")
+    assert "--mapping iterative" in read_header(hicstuff_log)["cmd"]
+    assert (output / "matrices" / "testHiC" / "testHiC.report.txt").is_file()
+    assert not list((output / "tmp").glob("testHiC^*"))
+
+
+#: The balancing arguments of each resolution of a .mcool, as cooler balance
+#: stores them beside its weights.
+_WEIGHTS = """\
+import sys
+
+import h5py
+
+with h5py.File(sys.argv[1], "r") as mcool:
+    for resolution, group in mcool["resolutions"].items():
+        attrs = group["bins"]["weight"].attrs
+        print(resolution, bool(attrs["cis_only"]), int(attrs["min_nnz"]), int(attrs["mad_max"]))
+"""
+
+
+@requires_env
+def test_hic_balance():
+    """--balance reaches cooler balance, as hicstuff's --balancing-args: each
+    resolution of the .mcool is balanced with its arguments."""
+    output = TESTS_RESULTS_DIR / "hic_balance"
+    result = _run(
+        [
+            "-m",
+            "HiC",
+            "-s",
+            _sample("testHiC"),
+            "-g",
+            _genome("R64-1-1/R64-1-1"),
+            "--binning",
+            "2000",
+            "--restriction",
+            "DpnII,HinfI",
+            "--balance",
+            "--cis-only --min-nnz 3 --mad-max 7",
+        ],
+        output,
+    )
+    assert result.returncode == 0, "HiC (--balance) failed"
+    (hicstuff_log,) = output.glob("testHiC^*.hicstuff_*.log")
+    assert "--balancing-args" in read_header(hicstuff_log)["cmd"]
+    (mcool,) = (output / "matrices" / "testHiC").glob("*.mcool")
+    weights = subprocess.run(
+        _in_env(["python", "-c", _WEIGHTS, str(mcool)]),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    )
+    rows = [line.split()[1:] for line in weights.stdout.splitlines()]
+    assert rows
+    assert all(row == ["True", "3", "7"] for row in rows)
+
+
+@requires_env
+def test_dry_run():
+    """A dry run lists its commands in its log, and writes no report."""
+    output = TESTS_RESULTS_DIR / "dry_run"
+    result = _run(
+        ["-m", "ChIP", "-s", _sample("testChIP"), "-g", _genome("R64-1-1/R64-1-1"), "--dry-run"],
+        output,
+    )
+    assert result.returncode == 0, "dry run failed"
+    log = _newest_log(output, "testChIP")
+    assert read_header(log)["dry-run"] == "true"
+    text = log.read_text()
+    assert " :: INFO :: [EXEC] bwa-mem2 mem " in text
+    assert re.search(r"nothing written \(dry run\) after \d+h \d+m \d+s\n$", text)
+    assert not list(output.glob("*.report*"))
+
+
+def _without_date(report: str) -> str:
+    """A report.txt, but for when it was written."""
+    return re.sub(r"(?m)^written .*$", "written", report)
+
+
+@requires_env
+def test_report_command():
+    """tinymapper-report writes a run's report again, from its outputs: the
+    same report, and no log."""
+    from click.testing import CliRunner
+
+    from tinymapper.cli import report
+
+    output = TESTS_RESULTS_DIR / "chip_with_input"
+    txt = output / "testChIP.report.txt"
+    if not txt.is_file():
+        pytest.skip("needs the run of test_chip_with_input")
+    before = txt.read_text()
+    logs = sorted((output / "logs").iterdir())
+
+    refused = CliRunner().invoke(report, [str(output)])
+    assert refused.exit_code == 1
+    assert "--force" in refused.output
+
+    result = CliRunner().invoke(report, [str(output), "--force"])
+    assert result.exit_code == 0, result.output
+    assert _without_date(txt.read_text()) == _without_date(before)
+    assert sorted((output / "logs").iterdir()) == logs
+
+
+#: The setting that folds the rows of MultiQC's own hicstuff module, named
+#: after hicstuff's prefix, <sample>^<hash>, into the sample's row
+#: (docs/formats.md, "MultiQC").
+MULTIQC_CONFIG = """\
+extra_fn_clean_exts:
+  - type: regex
+    pattern: '\\^.*'
+"""
+
+
+@requires_env
+def test_multiqc_merges_the_rows(tmp_path):
+    """MultiQC reads the runs' reports and the statistics of samtools, MACS3
+    and hicstuff, each under the sample's name: one row a sample."""
+    runs = [TESTS_RESULTS_DIR / name for name in ("chip_with_input", "atac_paired", "hic")]
+    if not all((run / "logs").is_dir() for run in runs):
+        pytest.skip("needs the runs of the ChIP-seq, ATAC-seq and Hi-C tests")
+    if not _USE_ENV and shutil.which("multiqc") is None:
+        pytest.skip("needs MultiQC, which the conda environment holds")
+    config = tmp_path / "multiqc_config.yaml"
+    config.write_text(MULTIQC_CONFIG)
+    report = TESTS_RESULTS_DIR / "multiqc"
+    subprocess.run(
+        _in_env(
+            [
+                "multiqc",
+                "--force",
+                "--config",
+                str(config),
+                "--outdir",
+                str(report),
+                *(str(run) for run in runs),
+            ]
+        ),
+        check=True,
+        cwd=str(REPO_ROOT),
+        timeout=600,
+    )
+    with open(report / "multiqc_data" / "multiqc_general_stats.txt", newline="") as handle:
+        rows = {row["Sample"]: row for row in csv.DictReader(handle, delimiter="\t")}
+
+    def sources(sample: str) -> set[str]:
+        return {
+            key.split("-")[0] for key, value in rows[sample].items() if value and key != "Sample"
+        }
+
+    chip = {"custom_content_tinymapper", "samtools_stats", "samtools_flagstat", "macs2"}
+    assert chip <= sources("testChIP")
+    assert chip <= sources("testATAC")
+    hic = {"custom_content_tinymapper", "custom_content_hicstuff", "hicstuff_hicstuff"}
+    assert hic <= sources("testHiC")
+    # The ChIP-seq run's peaks, though the Hi-C run's file, read last, has none
+    assert rows["testChIP"]["custom_content_tinymapper-frip_pct"]
+    assert not [sample for sample in rows if "^" in sample]

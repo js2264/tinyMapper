@@ -1,0 +1,81 @@
+# tinymapper report of testChIP
+# format 1: [section] then a key and its value per line; [table: name] then a header and a row
+# per line, on spaces; NA: missing. See https://js2264.github.io/tinyMapper/formats/#the-report-of-a-run
+
+[report]
+format_version      1
+sample              testChIP
+outdir              -
+tinymapper_version  -
+written             -
+
+[run]
+version          0.14.25
+started          2026-12-05T23:05:55
+duration_s       72
+hash             K67NGQ
+mode             ChIP
+sample           tests/testChIP
+genome           tests/R64-1-1/R64-1-1
+input            tests/testChIP.input
+calibration      tests/CBS138/CBS138
+threads          4
+duplicates_kept  false
+alignment        NA
+filter           -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+blacklist        NA
+gsize            13000000
+extend_reads     NA
+mnase_sizes      NA
+hicstuff         NA
+restriction      NA
+binning          NA
+as_single_end    NA
+
+[commands]
+tinymapper  tinymapper -m ChIP -s tests/testChIP -i tests/testChIP.input -g tests/R64-1-1/R64-1-1 -c tests/CBS138/CBS138 -t 4 -o results
+
+[reads]
+paired          true
+reads           400000
+mapped          258025
+mapped_pct      64.51
+kept            202949
+kept_pct        50.74
+duplicates      1606
+duplicates_pct  0.68
+
+[input]
+paired          true
+reads           200000
+mapped          141408
+mapped_pct      70.70
+kept            112189
+kept_pct        56.09
+duplicates      664
+duplicates_pct  0.51
+
+[calibration]
+spikein               CBS138
+sample_genome_reads   202949
+sample_spikein_reads  70008
+sample_spikein_pct    25.65
+input_genome_reads    112189
+input_spikein_reads   48601
+input_spikein_pct     30.23
+ori                   1.2558395994882852
+scaling_factor        6.187956577703193
+
+[peaks]
+peaks           293
+reads_counted   202949
+reads_in_peaks  18809
+frip_pct        9.27
+file            peaks/testChIP/testChIP_vs-testChIP.input_genome-R64-1-1_K67NGQ_peaks.narrowPeak
+
+[files]
+log              logs/testChIP.tinymapper_20261205230555.log
+bam              NA
+peaks            peaks/testChIP/testChIP_vs-testChIP.input_genome-R64-1-1_K67NGQ_peaks.narrowPeak
+mcool            NA
+hicstuff_report  NA

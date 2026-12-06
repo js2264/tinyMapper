@@ -1,6 +1,12 @@
 """rich-click CLI — exact long-form flag parity with tinyMapper.sh.
 
-Entry point: ``tinymapper`` (registered in pyproject.toml).
+Entry points (registered in pyproject.toml):
+
+- ``tinymapper``: a run, which writes its log in ``logs/`` and its report at
+  its end;
+- ``tinymapper-report``: the report of runs, written again from their output
+  directory; it logs to stderr only (CONVENTIONS.md § 11).
+
 ``data/tinyMapper.sh`` is a thin ``exec tinymapper "$@"`` wrapper so the
 legacy call surface continues to work unchanged.
 """
@@ -8,12 +14,14 @@ legacy call surface continues to work unchanged.
 from __future__ import annotations
 
 import logging
+import shlex
 import sys
 from pathlib import Path
 
 import rich_click as click
 
 from tinymapper import __version__
+from tinymapper._logging import DATE_FORMAT, LOG_FORMAT
 from tinymapper.models import JobSpec, TinyMapperMode
 from tinymapper.runner import TinyMapperRunner
 
@@ -191,9 +199,13 @@ click.rich_click.OPTION_GROUPS = {
     "-hic",
     "--hicstuff",
     "hicstuff_opts",
-    default="--mapping iterative --duplicates --filter --plot --no-cleanup",
+    default="--mapping 5spm --duplicates --filter --plot --no-cleanup",
     show_default=True,
-    help="Extra arguments passed to hicstuff pipeline.",
+    help=(
+        "Extra arguments passed to hicstuff pipeline.  The default maps with "
+        "bwa mem -5SPM (hicstuff 4.1.0 or newer); '--mapping iterative' maps "
+        "with bowtie2, as tinymapper did before 0.15.0."
+    ),
 )
 @click.option(
     "-re",
@@ -213,9 +225,12 @@ click.rich_click.OPTION_GROUPS = {
     "-ba",
     "--balance",
     "balance_opts",
-    default="--cis-only --min-nnz 3 --mad-max 7",
-    show_default=True,
-    help="Balancing options for cooler zoomify.",
+    default="",
+    help=(
+        "Arguments of cooler balance, which balances each resolution of the .mcool, given "
+        "to hicstuff pipeline as --balancing-args; those of --hicstuff win "
+        "(default: none, cooler balance's defaults)."
+    ),
 )
 # ---- MNase ----
 @click.option(
@@ -293,11 +308,7 @@ def cli(
       tinymapper -m RNA  -s ~/AB4  -g ~/genomes/W303/W303 -o ~/results
       tinymapper -m HiC  -s ~/CH266 -g ~/genomes/W303/W303 --binning 1000
     """
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(levelname)s | %(message)s",
-        datefmt="%y-%m-%d %H:%M:%S",
-    )
+    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, datefmt=DATE_FORMAT)
 
     try:
         spec = JobSpec(
@@ -327,6 +338,65 @@ def cli(
         click.echo(f"Error: {exc}", err=True)
         sys.exit(1)
 
-    runner = TinyMapperRunner(spec)
+    command = shlex.join(["tinymapper", *sys.argv[1:]])
+    runner = TinyMapperRunner(spec, command=command)
     exit_code = runner.run()
     sys.exit(exit_code)
+
+
+@click.command(context_settings={"help_option_names": ["-h", "--help"]})
+@click.version_option(__version__, "-v", "--version", prog_name="tinymapper-report")
+@click.argument(
+    "run_dir",
+    metavar="RUN_DIR",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+)
+@click.option(
+    "-s",
+    "--sample",
+    default=None,
+    metavar="NAME",
+    help=(
+        "The sample whose newest run is reported: its name, or the path prefix "
+        "given to tinymapper --sample (default: every sample of RUN_DIR)."
+    ),
+)
+@click.option(
+    "-l",
+    "--log",
+    default=None,
+    metavar="FILE",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    help=(
+        "The run's log, logs/<sample>.tinymapper_<date>.log: the newest of its sample, whose "
+        "statistics stats/<sample>/ holds (default: the newest of each sample)."
+    ),
+)
+@click.option(
+    "-o",
+    "--outdir",
+    default=None,
+    metavar="DIR",
+    type=click.Path(file_okay=False, path_type=Path),
+    help="Directory of the reports, made if missing (default: RUN_DIR).",
+)
+@click.option("-F", "--force", is_flag=True, help="Overwrite an existing report.")
+def report(
+    run_dir: Path, sample: str | None, log: Path | None, outdir: Path | None, force: bool
+) -> None:
+    """Write the report of tinymapper runs: their numbers, their MultiQC rows and their pages.
+
+    It reads what a run left in RUN_DIR, its output directory, and never runs
+    it again: its log, the statistics in stats/<sample>/, its peaks, and, for
+    a Hi-C run, hicstuff's report. It writes <sample>.report.txt,
+    <sample>.report_mqc.yaml, which MultiQC gathers into one table over
+    samples, and <sample>.report.html. tinymapper writes it at the end of each
+    run.
+    """
+    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, datefmt=DATE_FORMAT)
+    from tinymapper.report import write_reports
+
+    try:
+        write_reports(run_dir, sample=sample, log=log, report_dir=outdir, force=force)
+    except (FileNotFoundError, FileExistsError, ValueError) as err:
+        raise click.ClickException(str(err)) from err

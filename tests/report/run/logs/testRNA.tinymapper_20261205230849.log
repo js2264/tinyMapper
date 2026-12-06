@@ -1,0 +1,59 @@
+## tinymapper: v0.14.25 log file
+## date: 2026-12-05 23:08:49
+## cmd: tinymapper -m RNA -s tests/testRNA -g genomes/R64-1-1/R64-1-1 -t 4 -o results
+## hash: RE5GZF
+## mode: RNA
+## sample: tests/testRNA
+## genome: genomes/R64-1-1/R64-1-1
+## output: results
+## input:
+## calibration:
+## threads: 4
+## alignment:
+## filter: -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+## blacklist:
+## gsize: 13000000
+## duplicates: false
+## extend-reads:
+## hicstuff: --mapping 5spm --duplicates --filter --plot --no-cleanup
+## restriction: HpaII,HinfI
+## binning: 500
+## balance: --cis-only --min-nnz 3 --mad-max 7
+## MNaseSizes: 130,200
+## as-single-end: false
+## keepIntermediate: false
+## dry-run: false
+---
+2026-12-05,23:08:49 :: WARNING :: Found sample FASTQ files: tests/testRNA_R1.fastq.gz & tests/testRNA_R2.fastq.gz
+2026-12-05,23:08:49 :: INFO :: tinymapper v0.14.25: RNA run RE5GZF of tests/testRNA
+2026-12-05,23:08:49 :: INFO :: Reads: tests/testRNA_R1.fastq.gz
+2026-12-05,23:08:49 :: INFO :: Log file: results/logs/testRNA.tinymapper_20261205230849.log; errors of the programs: results/logs/testRNA.tinymapper_20261205230849.err
+2026-12-05,23:08:49 :: INFO :: Mapping sample reads to reference genome with STAR
+2026-12-05,23:08:49 :: INFO :: [EXEC] STAR --genomeDir genomes/R64-1-1/R64-1-1/STAR/ --readFilesCommand zcat --runThreadN 4 --readFilesIn tests/testRNA_R1.fastq.gz tests/testRNA_R2.fastq.gz --outFileNamePrefix results/bam/genome/testRNA/testRNA^mapped_R64-1-1^RE5GZF.bam. --outSAMtype BAM Unsorted --outSAMunmapped None --outSAMattributes Standard
+2026-12-05,23:09:10 :: INFO :: 	STAR --genomeDir genomes/R64-1-1/R64-1-1/STAR/ --readFilesCommand zcat --runThreadN 4 --readFilesIn tests/testRNA_R1.fastq.gz tests/testRNA_R2.fastq.gz --outFileNamePrefix results/bam/genome/testRNA/testRNA^mapped_R64-1-1^RE5GZF.bam. --outSAMtype BAM Unsorted --outSAMunmapped None --outSAMattributes Standard
+2026-12-05,23:09:10 :: INFO :: 	STAR version: 2.7.10b   compiled: 2022-11-01T09:53:26-04:00 :/home/dobin/data/STAR/STARcode/STAR.master/source
+2026-12-05,23:09:10 :: INFO :: Dec 05 23:08:49 ..... started STAR run
+2026-12-05,23:09:10 :: INFO :: Dec 05 23:08:49 ..... loading genome
+2026-12-05,23:09:10 :: INFO :: Dec 05 23:08:49 ..... started mapping
+2026-12-05,23:09:10 :: INFO :: Dec 05 23:09:10 ..... finished mapping
+2026-12-05,23:09:10 :: INFO :: Dec 05 23:09:10 ..... finished successfully
+2026-12-05,23:09:10 :: INFO :: [EXEC] mv results/bam/genome/testRNA/testRNA^mapped_R64-1-1^RE5GZF.bam.Aligned.out.bam results/bam/genome/testRNA/testRNA^mapped_R64-1-1^RE5GZF.bam
+2026-12-05,23:09:10 :: INFO :: Sorting BAM, flagging duplicates and indexing
+2026-12-05,23:09:10 :: INFO :: [EXEC] samtools fixmate -@ 4 --output-fmt bam -m results/bam/genome/testRNA/testRNA^mapped_R64-1-1^RE5GZF.bam - | samtools sort -@ 4 --output-fmt bam -T results/bam/genome/testRNA/testRNA^mapped_R64-1-1^RE5GZF.bam_sorting - | samtools markdup -@ 4 --output-fmt bam -f results/stats/testRNA/testRNA^markdup^RE5GZF.txt --output-fmt-option level=9 - results/bam/genome/testRNA/testRNA^mapped_R64-1-1^filtered^RE5GZF.bam
+2026-12-05,23:09:22 :: INFO :: [EXEC] samtools index -@ 4 results/bam/genome/testRNA/testRNA^mapped_R64-1-1^filtered^RE5GZF.bam
+2026-12-05,23:09:22 :: INFO :: Generating unstranded CPM track
+2026-12-05,23:09:22 :: INFO :: [EXEC] bamCoverage --bam results/bam/genome/testRNA/testRNA^mapped_R64-1-1^filtered^RE5GZF.bam --outFileName results/tracks/testRNA/testRNA^mapped_R64-1-1^RE5GZF.unstranded.CPM.bw --binSize 1 --numberOfProcessors 4  --normalizeUsing CPM --skipNonCoveredRegions  --samFlagExclude 1024 
+2026-12-05,23:09:29 :: INFO :: Due to filtering, 91.57578005509458% of the aforementioned alignments will be used 215666.45657655105
+2026-12-05,23:09:29 :: INFO :: Generating forward-strand CPM track
+2026-12-05,23:09:29 :: INFO :: [EXEC] bamCoverage --bam results/bam/genome/testRNA/testRNA^mapped_R64-1-1^filtered^RE5GZF.bam --outFileName results/tracks/testRNA/testRNA^mapped_R64-1-1^RE5GZF.fwd.CPM.bw --binSize 1 --numberOfProcessors 4  --normalizeUsing CPM --skipNonCoveredRegions --extendReads --samFlagExclude 1024 --filterRNAstrand forward
+2026-12-05,23:09:37 :: INFO :: Due to filtering, 49.0696017103492% of the aforementioned alignments will be used 115561.85620397498
+2026-12-05,23:09:37 :: INFO :: Generating reverse-strand CPM track
+2026-12-05,23:09:37 :: INFO :: [EXEC] bamCoverage --bam results/bam/genome/testRNA/testRNA^mapped_R64-1-1^filtered^RE5GZF.bam --outFileName results/tracks/testRNA/testRNA^mapped_R64-1-1^RE5GZF.rev.CPM.bw --binSize 1 --numberOfProcessors 4  --normalizeUsing CPM --skipNonCoveredRegions --extendReads --samFlagExclude 1024 --filterRNAstrand reverse
+2026-12-05,23:09:45 :: INFO :: Due to filtering, 42.50617834474538% of the aforementioned alignments will be used 100104.60037257605
+2026-12-05,23:09:45 :: INFO :: Writing the run's statistics in results/stats
+2026-12-05,23:09:45 :: INFO :: [EXEC] samtools flagstat -@ 4 results/bam/genome/testRNA/testRNA^mapped_R64-1-1^RE5GZF.bam > results/stats/testRNA/testRNA.flagstat.txt
+2026-12-05,23:09:46 :: INFO :: [EXEC] samtools stats -@ 4 results/bam/genome/testRNA/testRNA^mapped_R64-1-1^filtered^RE5GZF.bam > results/stats/testRNA/testRNA.stats.txt
+2026-12-05,23:09:46 :: INFO :: [EXEC] samtools view -c -F 0xd04 -e '(flag & 1 && ((flag & 144) == 128 || (flag & 96) == 64)) || (!(flag & 1) && (flag & 16))' results/bam/genome/testRNA/testRNA^mapped_R64-1-1^filtered^RE5GZF.bam
+2026-12-05,23:09:47 :: INFO :: [EXEC] samtools view -c -F 0xd04 -e '(flag & 1 && ((flag & 144) == 144 || (flag & 96) == 96)) || (!(flag & 1) && !(flag & 16))' results/bam/genome/testRNA/testRNA^mapped_R64-1-1^filtered^RE5GZF.bam
+2026-12-05,23:09:47 :: INFO :: The report of testRNA: results/testRNA.report.txt, results/testRNA.report.html, results/testRNA.report_mqc.yaml
+2026-12-05,23:09:47 :: INFO :: Pipeline completed successfully: BAM files, tracks and report written after 0h 0m 59s

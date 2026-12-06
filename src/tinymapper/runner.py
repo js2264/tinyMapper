@@ -6,12 +6,15 @@ import contextlib
 import glob
 import logging
 import re
+import shlex
 import shutil
 import subprocess
+import time
 from datetime import datetime
 from importlib.metadata import version
 from pathlib import Path
 
+from tinymapper import _logging
 from tinymapper._paths import RunPaths
 from tinymapper.models import JobSpec, TinyMapperMode
 
@@ -40,11 +43,62 @@ _SINGLE_FASTQ_PATTERNS = [
 ]
 
 
-class TinyMapperRunner:
-    """Orchestrates validation, directory setup and mode dispatch."""
+#: What a run of each mode writes, as its log's last line says it.
+_WRITTEN = {
+    TinyMapperMode.chip: "BAM files, tracks, peaks and report written",
+    TinyMapperMode.rna: "BAM files, tracks and report written",
+    TinyMapperMode.atac: "BAM files, tracks, peaks and report written",
+    TinyMapperMode.mnase: "BAM files, tracks and report written",
+    TinyMapperMode.hic: "contact maps, pairs, track and reports written",
+    TinyMapperMode.shotgun: "BAM files, track and report written",
+}
 
-    def __init__(self, spec: JobSpec) -> None:
+
+def header_parameters(spec: JobSpec) -> dict[str, object]:
+    """The run's parameters, as its log's header writes them: the run's hash,
+    then each option of the command line, by its long name, as given or by
+    default."""
+    return {
+        "hash": spec.hash,
+        "mode": spec.mode.value,
+        "sample": spec.sample,
+        "genome": spec.genome,
+        "output": spec.output,
+        "input": spec.input,
+        "calibration": spec.calibration,
+        "threads": spec.threads,
+        "alignment": spec.alignment,
+        "filter": spec.filter_opts,
+        "blacklist": spec.blacklist,
+        "gsize": spec.gsize,
+        "duplicates": spec.keep_duplicates,
+        "extend-reads": spec.extend_reads_len,
+        "hicstuff": spec.hicstuff_opts,
+        "restriction": spec.restriction,
+        "binning": spec.binning,
+        "balance": spec.balance_opts,
+        "MNaseSizes": spec.mnase_sizes,
+        "as-single-end": spec.as_single_end,
+        "keepIntermediate": spec.keep_intermediate,
+        "dry-run": spec.dry_run,
+    }
+
+
+class TinyMapperRunner:
+    """Orchestrates validation, directory setup and mode dispatch.
+
+    Parameters
+    ----------
+    spec : JobSpec
+        The run.
+    command : str
+        The command line that started it, which the log's header writes; by
+        default, the one ``spec`` gives.
+    """
+
+    def __init__(self, spec: JobSpec, command: str | None = None) -> None:
         self.spec = spec
+        self.command = command or shlex.join(["tinymapper", *spec.to_cli_args()])
         self.paths = RunPaths(
             outdir=spec.output,
             sample_base=spec.sample_base,
@@ -68,14 +122,26 @@ class TinyMapperRunner:
         paths = self.paths
 
         self._setup_dirs()
-        paths.logfile.parent.mkdir(parents=True, exist_ok=True)
-        paths.logfile.touch()
+        while paths.logfile.exists():
+            # The log is named after the second the run started: another run of
+            # the sample started in this one, so this run starts in the next.
+            time.sleep(1 - datetime.now().microsecond / 1e6)
+            paths.started = datetime.now()
+        _logging.write_header(
+            paths.logfile,
+            version=VERSION,
+            started=paths.started,
+            cmd=self.command,
+            parameters=header_parameters(spec),
+        )
         paths.errfile.touch()
         paths.tmpfile.touch()
 
         from tinymapper._shell import configure_err_file
 
         configure_err_file(paths.errfile)
+        handler = _logging.attach(paths.logfile)
+        clock = time.monotonic()
 
         try:
             self._validate_tools()
@@ -119,7 +185,7 @@ class TinyMapperRunner:
                         "bamCoverage can extend single-end reads to the correct size."
                     )
 
-            self._log_startup(sample_r1)
+            self._log_startup(sample_r1, sample_r2)
 
             from tinymapper.modes import atac, chip, hic, mnase, rna, shotgun
 
@@ -141,8 +207,17 @@ class TinyMapperRunner:
                 log_file=paths.logfile,
             )
 
-            self._log_finish()
+            from tinymapper._stats import write_statistics
+
+            write_statistics(spec, paths, paths.logfile)
             self._cleanup_intermediates()
+            self._write_report(time.monotonic() - clock)
+            written = "nothing written (dry run)" if spec.dry_run else _WRITTEN[spec.mode]
+            logger.info(
+                "Pipeline completed successfully: %s after %s",
+                written,
+                _logging.duration(time.monotonic() - clock),
+            )
             return 0
 
         except Exception as exc:
@@ -150,8 +225,27 @@ class TinyMapperRunner:
             self._cleanup_on_failure()
             return 1
         finally:
+            _logging.detach(handler)
             paths.tmpfile.unlink(missing_ok=True)
             self._remove_empty_dirs()
+
+    def _write_report(self, seconds: float) -> None:
+        """Write the run's report (CONVENTIONS.md § 12). A report that cannot be
+        written leaves the run's outputs as they are: it is a warning."""
+        if self.spec.dry_run:
+            logger.info("Dry run: no report")
+            return
+        from tinymapper.report import write_report
+
+        try:
+            write_report(
+                self.spec.output,
+                log=self.paths.logfile,
+                force=True,
+                duration_s=round(seconds),
+            )
+        except Exception as exc:  # the outputs stand without it
+            logger.warning("The report could not be written: %s", exc)
 
     # ------------------------------------------------------------------ #
     #  Directory setup                                                     #
@@ -217,6 +311,10 @@ class TinyMapperRunner:
             raise RuntimeError(
                 "macs3 not found in PATH. Install it via: micromamba install -c bioconda macs3"
             )
+        if spec.mode == TinyMapperMode.hic:
+            from tinymapper.modes.hic import check_hicstuff
+
+            check_hicstuff(spec)
 
     def _validate_genome_index(self, is_spikein: bool = False) -> None:
         spec = self.spec
@@ -237,14 +335,19 @@ class TinyMapperRunner:
                     f"--genomeFastaFiles {genome_fa} --genomeDir {star_dir}"
                 )
         elif spec.mode == TinyMapperMode.hic:
-            # hicstuff calls bowtie2 internally — keep bowtie2 index for this mode.
-            for ext in [".1.bt2", ".2.bt2", ".3.bt2", ".4.bt2", ".rev.1.bt2", ".rev.2.bt2"]:
-                idx = Path(str(genome_base) + ext)
-                if not idx.exists():
-                    raise RuntimeError(
-                        f"bowtie2 {label} index file missing: {idx}\n"
-                        f"Build it with: bowtie2-build {genome_fa} {genome_base}"
-                    )
+            from tinymapper.modes.hic import BOWTIE2_INDEX, hicstuff_aligner
+
+            # hicstuff aligns with bowtie2 unless its options say otherwise
+            # (mapping mode 5spm aligns with bwa, and builds bwa's index if
+            # the genome has none).
+            if hicstuff_aligner(spec.hicstuff_opts) == "bowtie2":
+                for ext in BOWTIE2_INDEX:
+                    idx = Path(str(genome_base) + ext)
+                    if not idx.exists():
+                        raise RuntimeError(
+                            f"bowtie2 {label} index file missing: {idx}\n"
+                            f"Build it with: bowtie2-build {genome_fa} {genome_base}"
+                        )
         else:
             # bwa-mem2 index files are named after the FASTA file.
             for ext in [".0123", ".bwt.2bit.64", ".amb", ".ann", ".pac"]:
@@ -323,36 +426,19 @@ class TinyMapperRunner:
     #  Logging                                                             #
     # ------------------------------------------------------------------ #
 
-    def _log_startup(self, sample_r1: Path) -> None:
+    def _log_startup(self, sample_r1: Path, sample_r2: Path | None) -> None:
+        """The run's first records: its log's header has its parameters."""
         spec = self.spec
-        paths = self.paths
-        now = datetime.now().strftime("%y-%m-%d %H:%M:%S")
-        lines = [
-            f"{now} | [INFO] tinyMapper v{VERSION}",
-            f"{now} | [INFO] Hash        : {spec.hash}",
-            f"{now} | [INFO] Log file    : {paths.logfile}",
-            f"{now} | [INFO] Err file    : {paths.errfile}",
-            "---",
-            f"{now} | [INFO] MODE        : {spec.mode.value}",
-            f"{now} | [INFO] SAMPLE      : {spec.sample}",
-            f"{now} | [INFO] GENOME      : {spec.genome}",
-        ]
-        if spec.do_input:
-            lines.append(f"{now} | [INFO] INPUT       : {spec.input}")
-        if spec.do_calibration:
-            lines.append(f"{now} | [INFO] SPIKEIN     : {spec.calibration}")
-        lines += [
-            f"{now} | [INFO] Threads     : {spec.threads}",
-            f"{now} | [INFO] Output dir  : {spec.output}",
-            "---",
-        ]
-        with open(paths.logfile, "a") as fh:
-            fh.write("\n".join(lines) + "\n")
-
-    def _log_finish(self) -> None:
-        now = datetime.now().strftime("%y-%m-%d %H:%M:%S")
-        with open(self.paths.logfile, "a") as fh:
-            fh.write(f"---\n{now} | [INFO] Pipeline completed successfully\n")
+        logger.info(
+            "tinymapper v%s: %s run %s of %s", VERSION, spec.mode.value, spec.hash, spec.sample
+        )
+        if sample_r2 is None or (spec.as_single_end and spec.mode == TinyMapperMode.shotgun):
+            logger.info("Reads: %s (single-end)", sample_r1)
+        else:
+            logger.info("Reads: %s and %s", sample_r1, sample_r2)
+        logger.info(
+            "Log file: %s; errors of the programs: %s", self.paths.logfile, self.paths.errfile
+        )
 
     # ------------------------------------------------------------------ #
     #  Cleanup                                                             #
@@ -365,10 +451,12 @@ class TinyMapperRunner:
         p = self.paths
         for path in [
             p.sample_aligned_genome,
+            p.sample_aligned_calibration,
             p.sample_non_aligned_calibration,
             p.sample_non_aligned_genome_aligned_calibration,
             p.sample_non_aligned_calibration_aligned_genome,
             p.input_aligned_genome,
+            p.input_aligned_calibration,
             p.input_non_aligned_calibration,
             p.input_non_aligned_genome_aligned_calibration,
             p.input_non_aligned_calibration_aligned_genome,
@@ -388,6 +476,10 @@ class TinyMapperRunner:
 
     def _cleanup_on_failure(self) -> None:
         """Remove any files matching this run's hash on failure (skipped with -k)."""
+        if self.spec.mode == TinyMapperMode.hic:
+            from tinymapper.modes.hic import remove_hicstuff_tmp
+
+            remove_hicstuff_tmp(self.spec, self.paths)
         if self.spec.keep_intermediate:
             return
         for path in self.spec.output.rglob(f"*{self.spec.hash}*"):

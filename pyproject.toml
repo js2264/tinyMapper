@@ -1,54 +1,200 @@
 [build-system]
-requires = ["hatchling"]
+# 1.27 is the first hatchling that writes PEP 639 license metadata.
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "tinymapper"
 version = "0.14.25"
-description = "Map and process ChIP-seq, RNA-seq, ATAC-seq, MNase-seq, HiC and shotgun reads"
+description = "Map and process ChIP-seq, RNA-seq, ATAC-seq, MNase-seq, Hi-C and shotgun reads."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "GPL-3.0" }
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Jacques Serizay" },
+]
+maintainers = [
+    { name = "Jacques Serizay" },
+]
+keywords = ["chip-seq", "rna-seq", "atac-seq", "mnase-seq", "hi-c"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+]
+# Every runtime dependency has a floor, and every floor a reason, the oldest
+# version the bounds job passes with (CONVENTIONS.md § 3).
 dependencies = [
-    "conda-lock>=4.0.0",
+    # The report's page (CONVENTIONS.md § 12).
+    "jinja2>=3.1",
     "pydantic>=2.0",
-    "rich-click>=1.6",
+    # The report's MultiQC file (CONVENTIONS.md § 12).
+    "pyyaml>=6.0",
+    # 1.8.6 is the first that works with click 8.2 and newer, which pass
+    # make_metavar a context.
+    "rich-click>=1.8.6",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
+# Never published (CONVENTIONS.md § 2): `uv sync` installs dev, and
+# `uv run --only-group docs …` the docs alone.
 dev = [
-    "pytest>=7.0",
-    "pytest-cov>=4.0",
-    "ruff>=0.4",
+    "bump-my-version>=1.2",
+    # Locks env/tinymapper.yaml into env/conda-lock.yml (docs/contributing.md).
+    # 4.1.0 reads the PyPI-to-conda name mapping where it now is: 4.0's is gone.
+    # It needs Python 3.11, and only the maintainer who locks runs it.
+    "conda-lock>=4.1.0; python_full_version >= '3.11'",
+    "diff-cover>=9",
+    # The report's report.txt, read back by the tests (read_txt). 2.2 is the
+    # first that names the numpy it works with: older ones install numpy 2,
+    # which they cannot load.
+    "pandas>=2.2",
+    "pre-commit>=4",
+    "pytest>=8",
+    "pytest-cov>=6",
+    "ruff>=0.15.12",
+    "ty>=0.0.38",
 ]
+docs = [
+    "zensical>=0.0.43",
+    "mkdocstrings[python]>=0.25",
+]
+
+[project.urls]
+Homepage = "https://github.com/js2264/tinyMapper"
+Documentation = "https://js2264.github.io/tinyMapper/"
+Repository = "https://github.com/js2264/tinyMapper"
+Changelog = "https://js2264.github.io/tinyMapper/changelog/"
+Issues = "https://github.com/js2264/tinyMapper/issues"
 
 [project.scripts]
 tinymapper = "tinymapper.cli:cli"
-
-[tool.hatch.build.targets.sdist]
-exclude = ["tests/"]
+tinymapper-report = "tinymapper.cli:report"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tinymapper"]
 
+# The legacy command, installed beside tinymapper: Slurm scripts and
+# autotinymapper call it.
 [tool.hatch.build.targets.wheel.shared-scripts]
 "data/tinyMapper.sh" = "tinyMapper.sh"
+
+[tool.hatch.build.targets.sdist]
+# The sources, README, LICENSE, CITATION.cff and the changelog: what packagers
+# build from. Repository tooling, media and the tests stay out.
+exclude = [
+    "/.github",
+    "/uv.lock",
+    "/.pre-commit-config.yaml",
+    "/Makefile",
+    "/AGENTS.md",
+    "/benchmarks",
+    "/docs/images",
+    # tests/ holds 74 MB of genomes and reads, and its tests run conda's programs
+    "/tests",
+]
 
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+# chromokit's report kit, linted and formatted in chromokit.
+extend-exclude = ["src/tinymapper/_report"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+# An explicit list, so that upgrading ruff never changes the rules.
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
 ignore = [
-    "E501",
-    "B008",
+    "E501",  # the formatter wraps code; long strings and docstrings are allowed
+    # The help and the docstrings write × and – on purpose ("bamCoverage × 3").
+    "RUF001",
+    "RUF002",
+    "RUF003",
 ]
 
-[tool.ruff.format]
-quote-style = "double"
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
 
+[tool.ty.src]
+# chromokit's report kit, type-checked in chromokit.
+exclude = ["src/tinymapper/_report"]
 
 [tool.pytest.ini_options]
+minversion = "8"
 testpaths = ["tests"]
-addopts = "--cov=tinymapper --cov-report=term-missing --cov-fail-under=60"
+xfail_strict = true
+addopts = [
+    "-ra",
+    "--strict-config",
+    "--strict-markers",
+    "--cov=tinymapper",
+    "--cov-report=term-missing",
+    "--cov-report=xml",
+]
+
+[tool.coverage.run]
+# chromokit's report kit is tested in chromokit.
+omit = ["*/tinymapper/_report/*"]
+
+[tool.coverage.report]
+# CONVENTIONS.md § 13, which Codecov checks too (.github/codecov.yml). It was
+# 60 % until 0.15.0, whose tests cover the report, the logs and Hi-C's commands.
+fail_under = 80
+
+[tool.bumpversion]
+current_version = "0.14.25"
+commit = true
+tag = true
+tag_name = "v{new_version}"
+message = "chore(release): v{new_version}"
+allow_dirty = false
+
+# The package's own entries: the name anchors the search, keeping it off
+# current_version above and off the other packages of uv.lock.
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = "name = \"tinymapper\"\nversion = \"{current_version}\""
+replace = "name = \"tinymapper\"\nversion = \"{new_version}\""
+
+[[tool.bumpversion.files]]
+filename = "uv.lock"
+search = "name = \"tinymapper\"\nversion = \"{current_version}\""
+replace = "name = \"tinymapper\"\nversion = \"{new_version}\""
+
+[[tool.bumpversion.files]]
+# The version the documentation's header and footer show.
+filename = "zensical.toml"
+search = 'release = "{current_version}"'
+replace = 'release = "{new_version}"'
+
+[[tool.bumpversion.files]]
+# The Unreleased entries become this version's section, under a fresh Unreleased.
+filename = "docs/changelog.md"
+search = "## Unreleased"
+replace = "## Unreleased\n\n## [{new_version}] - {now:%Y-%m-%d}"
+
+[[tool.bumpversion.files]]
+# The release the conda environment installs, which env/conda-lock.yml locks
+# once it is on PyPI (docs/contributing.md).
+filename = "env/tinymapper.yaml"
+search = "tinymapper=={current_version}"
+replace = "tinymapper=={new_version}"
+
+[[tool.bumpversion.files]]
+filename = "CITATION.cff"
+search = 'version: "{current_version}"'
+replace = 'version: "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "CITATION.cff"
+regex = true
+search = 'date-released: "\d{{4}}-\d{{2}}-\d{{2}}"'
+replace = 'date-released: "{now:%Y-%m-%d}"'

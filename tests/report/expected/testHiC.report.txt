@@ -1,0 +1,61 @@
+# tinymapper report of testHiC
+# format 1: [section] then a key and its value per line; [table: name] then a header and a row
+# per line, on spaces; NA: missing. See https://js2264.github.io/tinyMapper/formats/#the-report-of-a-run
+
+[report]
+format_version      1
+sample              testHiC
+outdir              -
+tinymapper_version  -
+written             -
+
+[run]
+version          0.14.25
+started          2026-12-05T23:09:48
+duration_s       32
+hash             QPQQCP
+mode             HiC
+sample           tests/testHiC
+genome           tests/R64-1-1/R64-1-1
+input            NA
+calibration      NA
+threads          4
+duplicates_kept  false
+alignment        NA
+filter           -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+blacklist        NA
+gsize            NA
+extend_reads     NA
+mnase_sizes      NA
+hicstuff         --mapping 5spm --duplicates --filter --plot --no-cleanup
+restriction      DpnII,HinfI
+binning          2000
+as_single_end    NA
+
+[commands]
+tinymapper  tinymapper -m HiC -s tests/testHiC -g tests/R64-1-1/R64-1-1 --binning 2000 --restriction DpnII,HinfI -t 4 -o results
+
+[reads]
+paired          true
+reads           200000
+mapped          151538
+mapped_pct      75.77
+kept            103990
+kept_pct        51.99
+duplicates      1194
+duplicates_pct  0.92
+
+[hicstuff]
+version       4.1.0
+read_pairs    100000
+mapped_pairs  64881
+final_pairs   51995
+trans_ratio   0.2218
+report        matrices/testHiC/testHiC.report.html
+
+[files]
+log              logs/testHiC.tinymapper_20261205230948.log
+bam              NA
+peaks            NA
+mcool            NA
+hicstuff_report  matrices/testHiC/testHiC.report.html

@@ -37,7 +37,10 @@ def run_cmd(
     ----------
     cmd:        Shell command string (passed to ``subprocess.run`` with
                 ``shell=True``).
-    log_file:   Optional path to append the ``[EXEC]`` record to.
+    log_file:   The run's log. The command and its output reach it as
+                records of the ``tinymapper`` logger, which the run sends
+                there (see ``tinymapper._logging``): nothing is written to it
+                here.
     dry_run:    When ``True`` the command is logged but not executed.
     err_file:   Optional path to append stderr output to.  Falls back to
                 the module-level err file set via ``configure_err_file``.
@@ -48,18 +51,14 @@ def run_cmd(
         Propagated on non-zero exit when not in dry-run mode.
     """
     logger.info("[EXEC] %s", cmd)
-    if log_file is not None:
-        with open(log_file, "a") as fh:
-            fh.write(f"[EXEC] {cmd}\n")
     if dry_run:
         return
     _ef = err_file if err_file is not None else _err_file
     result = subprocess.run(cmd, shell=True, check=False, capture_output=True, text=True)
-    if result.stdout:
-        print(result.stdout, end="")
-        if log_file is not None:
-            with open(log_file, "a") as fh:
-                fh.write(result.stdout)
+    # What a program prints is a record of the run, one per line.
+    for line in result.stdout.splitlines():
+        if line.strip():
+            logger.info("%s", line)
     if result.stderr:
         print(result.stderr, end="", file=sys.stderr)
         if _ef is not None:

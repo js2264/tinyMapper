@@ -1,0 +1,53 @@
+# tinymapper report of testShotgun
+# format 1: [section] then a key and its value per line; [table: name] then a header and a row
+# per line, on spaces; NA: missing. See https://js2264.github.io/tinyMapper/formats/#the-report-of-a-run
+
+[report]
+format_version      1
+sample              testShotgun
+outdir              -
+tinymapper_version  -
+written             -
+
+[run]
+version          0.14.25
+started          2026-12-05T23:10:21
+duration_s       17
+hash             2JF9DE
+mode             shotgun
+sample           tests/testShotgun
+genome           tests/R64-1-1/R64-1-1
+input            NA
+calibration      NA
+threads          4
+duplicates_kept  false
+alignment        NA
+filter           -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+blacklist        NA
+gsize            NA
+extend_reads     NA
+mnase_sizes      NA
+hicstuff         NA
+restriction      NA
+binning          NA
+as_single_end    false
+
+[commands]
+tinymapper  tinymapper -m shotgun -s tests/testShotgun -g tests/R64-1-1/R64-1-1 -t 4 -o results
+
+[reads]
+paired          true
+reads           400000
+mapped          258025
+mapped_pct      64.51
+kept            205158
+kept_pct        51.29
+duplicates      1923
+duplicates_pct  0.75
+
+[files]
+log              logs/testShotgun.tinymapper_20261205231021.log
+bam              NA
+peaks            NA
+mcool            NA
+hicstuff_report  NA

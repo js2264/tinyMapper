@@ -9,7 +9,7 @@ path strings manually.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -30,6 +30,7 @@ class RunPaths:
     mnase_max:      MNase maximum fragment size
     mode:           mode string (for track naming)
     hic_base_rez:   lowest HiC resolution bin
+    started:        when the run started, in local time: it names the log
     """
 
     outdir: Path
@@ -42,6 +43,7 @@ class RunPaths:
     mnase_max: str = "200"
     mode: str = ""
     hic_base_rez: str = "500"
+    started: datetime = field(default_factory=datetime.now)
 
     # ------------------------------------------------------------------ #
     #  Log / tracking                                                      #
@@ -52,16 +54,22 @@ class RunPaths:
         return datetime.now().strftime("%y%m%d")
 
     @property
+    def log_stem(self) -> str:
+        """The name of the run's log without its extension (CONVENTIONS.md § 11):
+        ``<sample>.tinymapper_<YYYYMMDDHHMMSS>``, the time the run started."""
+        return f"{self.sample_base}.tinymapper_{self.started:%Y%m%d%H%M%S}"
+
+    @property
     def logfile(self) -> Path:
-        return self.outdir / "logs" / f"{self._date}-{self.sample_base}_{self.hash_}.log"
+        return self.outdir / "logs" / f"{self.log_stem}.log"
 
     @property
     def errfile(self) -> Path:
-        return self.outdir / "logs" / f"{self._date}-{self.sample_base}_{self.hash_}.err"
+        return self.outdir / "logs" / f"{self.log_stem}.err"
 
     @property
     def scriptfile(self) -> Path:
-        return self.outdir / "logs" / f"{self._date}-{self.sample_base}_{self.hash_}_script.txt"
+        return self.outdir / "logs" / f"{self.log_stem}_script.txt"
 
     @property
     def tmpfile(self) -> Path:
@@ -80,6 +88,35 @@ class RunPaths:
                 f"_{self.hash_}.counts.tsv"
             )
         )
+
+    # ------------------------------------------------------------------ #
+    #  Statistics and report, under the sample's name (CONVENTIONS.md § 12) #
+    # ------------------------------------------------------------------ #
+
+    def stats_file(self, name: str, kind: str) -> Path:
+        """A statistics file of the sample or the input *name*, in
+        ``stats/<name>/``: ``<name>.flagstat.txt`` (samtools flagstat of the
+        alignments), ``<name>.stats.txt`` (samtools stats of the filtered BAM),
+        ``<name>.markdup.txt`` (samtools markdup), ``<name>.counts.txt``
+        (tinymapper's counts) or ``<name>.Log.final.out`` (STAR's log).
+        MultiQC names their rows after the sample."""
+        suffix = "Log.final.out" if kind == "star" else f"{kind}.txt"
+        return self.outdir / "stats" / name / f"{name}.{suffix}"
+
+    def markdup_running(self, name: str) -> Path:
+        """samtools markdup's statistics while the run goes on: named after its
+        hash, so that a failed run removes them (see ``stats_file``)."""
+        return self.outdir / "stats" / name / f"{name}^markdup^{self.hash_}.txt"
+
+    @property
+    def report_dir(self) -> Path:
+        """Where the run's report goes: the output directory (CONVENTIONS.md § 12)."""
+        return self.outdir
+
+    @property
+    def hicstuff_report_dir(self) -> Path:
+        """Where a Hi-C run's hicstuff report goes, under the sample's name."""
+        return self.outdir / "matrices" / self.sample_base
 
     # ------------------------------------------------------------------ #
     #  Sample BAM files                                                    #
@@ -435,6 +472,13 @@ class RunPaths:
     @property
     def hic_tmp_dir(self) -> Path:
         return self.outdir / "tmp"
+
+    @property
+    def hicstuff_tmp_dir(self) -> Path:
+        """hicstuff's temporary directory, this run's own: its BAMs, its pairs
+        before they are compressed, and the bwa index it builds or links for
+        mapping mode 5spm. The run removes it at its end."""
+        return self.outdir / "tmp" / f"{self.sample_base}^{self.hash_}"
 
     @property
     def hic_genome_fasta(self) -> Path:

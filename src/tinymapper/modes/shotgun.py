@@ -76,6 +76,7 @@ def run(
                 paths.sample_aligned_genome,
                 paths.sample_aligned_genome_filtered,
                 log_file,
+                markdup_stats=paths.markdup_running(spec.sample_base),
             )
             logger.info("Generating CPM track for sample")
             bam_coverage_cpm(
@@ -104,6 +105,7 @@ def run(
                 paths.sample_aligned_genome_filtered,
                 log_file,
                 filter_opts=_SHOTGUN_FILTER,
+                markdup_stats=paths.markdup_running(spec.sample_base),
             )
             logger.info("Generating CPM track for sample")
             bam_coverage_cpm(
@@ -153,4 +155,5 @@ def _filter_shotgun_se(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
         paths.sample_aligned_genome_filtered,
         log_file,
         filter_opts=_SHOTGUN_FILTER,
+        markdup_stats=paths.markdup_running(spec.sample_base),
     )

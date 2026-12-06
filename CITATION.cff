@@ -1,0 +1,22 @@
+# GitHub shows this file as "Cite this repository", and Zenodo reads it for
+# each release (CONVENTIONS.md § 17). bump-my-version updates version and
+# date-released.
+cff-version: 1.2.0
+message: "If you use tinymapper, please cite it as below."
+type: software
+title: "tinymapper"
+abstract: "Map and process ChIP-seq, RNA-seq, ATAC-seq, MNase-seq, Hi-C and shotgun reads."
+version: "0.14.25"
+date-released: "2026-05-19"
+license: "GPL-3.0-or-later"
+repository-code: "https://github.com/js2264/tinyMapper"
+url: "https://js2264.github.io/tinyMapper/"
+keywords:
+  - "chip-seq"
+  - "rna-seq"
+  - "atac-seq"
+  - "mnase-seq"
+  - "hi-c"
+authors:
+  - family-names: "Serizay"
+    given-names: "Jacques"

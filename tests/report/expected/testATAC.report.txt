@@ -1,0 +1,66 @@
+# tinymapper report of testATAC
+# format 1: [section] then a key and its value per line; [table: name] then a header and a row
+# per line, on spaces; NA: missing. See https://js2264.github.io/tinyMapper/formats/#the-report-of-a-run
+
+[report]
+format_version      1
+sample              testATAC
+outdir              -
+tinymapper_version  -
+written             -
+
+[run]
+version          0.14.25
+started          2026-12-05T23:07:07
+duration_s       13
+hash             W6EPQF
+mode             ATAC
+sample           tests/testATAC
+genome           tests/R64-1-1/R64-1-1
+input            NA
+calibration      NA
+threads          4
+duplicates_kept  false
+alignment        NA
+filter           -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+blacklist        tests/blacklist.bed
+gsize            13000000
+extend_reads     NA
+mnase_sizes      NA
+hicstuff         NA
+restriction      NA
+binning          NA
+as_single_end    NA
+
+[commands]
+tinymapper  tinymapper -m ATAC -s tests/testATAC -g tests/R64-1-1/R64-1-1 -bl tests/blacklist.bed -t 4 -o results
+
+[reads]
+paired          true
+reads           200000
+mapped          116615
+mapped_pct      58.31
+kept            91711
+kept_pct        45.86
+duplicates      918
+duplicates_pct  0.79
+
+[peaks]
+peaks           539
+reads_counted   91711
+reads_in_peaks  23181
+frip_pct        25.28
+file            peaks/testATAC/testATAC_genome-R64-1-1_W6EPQF_peaks.narrowPeak
+
+[fragments]
+pairs      45373
+median_bp  293
+mean_bp    317.1
+sd_bp      112.3
+
+[files]
+log              logs/testATAC.tinymapper_20261205230707.log
+bam              NA
+peaks            peaks/testATAC/testATAC_genome-R64-1-1_W6EPQF_peaks.narrowPeak
+mcool            NA
+hicstuff_report  NA

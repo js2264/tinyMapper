@@ -1,0 +1,82 @@
+## tinymapper: v0.14.25 log file
+## date: 2026-12-05 23:05:55
+## cmd: tinymapper -m ChIP -s tests/testChIP -i tests/testChIP.input -g tests/R64-1-1/R64-1-1 -c tests/CBS138/CBS138 -t 4 -o results
+## hash: K67NGQ
+## mode: ChIP
+## sample: tests/testChIP
+## genome: tests/R64-1-1/R64-1-1
+## output: results
+## input: tests/testChIP.input
+## calibration: tests/CBS138/CBS138
+## threads: 4
+## alignment:
+## filter: -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
+## blacklist:
+## gsize: 13000000
+## duplicates: false
+## extend-reads:
+## hicstuff: --mapping 5spm --duplicates --filter --plot --no-cleanup
+## restriction: HpaII,HinfI
+## binning: 500
+## balance: --cis-only --min-nnz 3 --mad-max 7
+## MNaseSizes: 130,200
+## as-single-end: false
+## keepIntermediate: false
+## dry-run: false
+---
+2026-12-05,23:05:55 :: WARNING :: Found sample FASTQ files: tests/testChIP_R1.fastq.gz & tests/testChIP_R2.fastq.gz
+2026-12-05,23:05:55 :: WARNING :: Found input FASTQ files: tests/testChIP.input_R1.fastq.gz & tests/testChIP.input_R2.fastq.gz
+2026-12-05,23:05:55 :: INFO :: tinymapper v0.14.25: ChIP run K67NGQ of tests/testChIP
+2026-12-05,23:05:55 :: INFO :: Reads: tests/testChIP_R1.fastq.gz
+2026-12-05,23:05:55 :: INFO :: Log file: results/logs/testChIP.tinymapper_20261205230555.log; errors of the programs: results/logs/testChIP.tinymapper_20261205230555.err
+2026-12-05,23:05:55 :: INFO :: Mapping sample reads to reference genome with bwa-mem2
+2026-12-05,23:05:55 :: INFO :: [EXEC] bwa-mem2 mem -v 1 -t 4 tests/R64-1-1/R64-1-1.fa tests/testChIP_R1.fastq.gz tests/testChIP_R2.fastq.gz > results/bam/genome/testChIP/testChIP^mapped_R64-1-1^K67NGQ.sam
+2026-12-05,23:05:59 :: INFO :: [EXEC] samtools fastq -@ 4 -f 12 -F 256 -c 6 -1 results/fastq/genome/testChIP/testChIP^unmapped_R64-1-1^K67NGQ.1.gz -2 results/fastq/genome/testChIP/testChIP^unmapped_R64-1-1^K67NGQ.2.gz results/bam/genome/testChIP/testChIP^mapped_R64-1-1^K67NGQ.sam
+2026-12-05,23:05:59 :: INFO :: Mapping input reads to reference genome with bwa-mem2
+2026-12-05,23:05:59 :: INFO :: [EXEC] bwa-mem2 mem -v 1 -t 4 tests/R64-1-1/R64-1-1.fa tests/testChIP.input_R1.fastq.gz tests/testChIP.input_R2.fastq.gz > results/bam/genome/testChIP.input/testChIP.input^mapped_R64-1-1^K67NGQ.sam
+2026-12-05,23:06:02 :: INFO :: [EXEC] samtools fastq -@ 4 -f 12 -F 256 -c 6 -1 results/fastq/genome/testChIP.input/testChIP.input^unmapped_R64-1-1^K67NGQ.1.gz -2 results/fastq/genome/testChIP.input/testChIP.input^unmapped_R64-1-1^K67NGQ.2.gz results/bam/genome/testChIP.input/testChIP.input^mapped_R64-1-1^K67NGQ.sam
+2026-12-05,23:06:02 :: INFO :: Mapping sample reads (not on genome) to spikein genome
+2026-12-05,23:06:02 :: INFO :: [EXEC] bwa-mem2 mem -v 1 -t 4 tests/CBS138/CBS138.fa results/fastq/genome/testChIP/testChIP^unmapped_R64-1-1^K67NGQ.1.gz results/fastq/genome/testChIP/testChIP^unmapped_R64-1-1^K67NGQ.2.gz > results/bam/spikein/testChIP/testChIP^unmapped_R64-1-1^mapped_CBS138^K67NGQ.sam
+2026-12-05,23:06:04 :: INFO :: [EXEC] samtools fastq -@ 4 -f 12 -F 256 -c 6 -1 results/fastq/genome/testChIP/testChIP^unmapped_R64-1-1^K67NGQ.1.gz -2 results/fastq/genome/testChIP/testChIP^unmapped_R64-1-1^K67NGQ.2.gz results/bam/spikein/testChIP/testChIP^unmapped_R64-1-1^mapped_CBS138^K67NGQ.sam
+2026-12-05,23:06:04 :: INFO :: Mapping input reads (not on genome) to spikein genome
+2026-12-05,23:06:04 :: INFO :: [EXEC] bwa-mem2 mem -v 1 -t 4 tests/CBS138/CBS138.fa results/fastq/genome/testChIP.input/testChIP.input^unmapped_R64-1-1^K67NGQ.1.gz results/fastq/genome/testChIP.input/testChIP.input^unmapped_R64-1-1^K67NGQ.2.gz > results/bam/spikein/testChIP.input/testChIP.input^unmapped_R64-1-1^mapped_CBS138^K67NGQ.sam
+2026-12-05,23:06:06 :: INFO :: [EXEC] samtools fastq -@ 4 -f 12 -F 256 -c 6 -1 results/fastq/genome/testChIP.input/testChIP.input^unmapped_R64-1-1^K67NGQ.1.gz -2 results/fastq/genome/testChIP.input/testChIP.input^unmapped_R64-1-1^K67NGQ.2.gz results/bam/spikein/testChIP.input/testChIP.input^unmapped_R64-1-1^mapped_CBS138^K67NGQ.sam
+2026-12-05,23:06:06 :: INFO :: Mapping all sample reads to spikein genome
+2026-12-05,23:06:06 :: INFO :: [EXEC] bwa-mem2 mem -v 1 -t 4 tests/CBS138/CBS138.fa tests/testChIP_R1.fastq.gz tests/testChIP_R2.fastq.gz > results/bam/spikein/testChIP/testChIP^mapped_CBS138^K67NGQ.sam
+2026-12-05,23:06:09 :: INFO :: [EXEC] samtools fastq -@ 4 -f 12 -F 256 -c 6 -1 results/fastq/spikein/testChIP/testChIP^unmapped_CBS138^K67NGQ.1.gz -2 results/fastq/spikein/testChIP/testChIP^unmapped_CBS138^K67NGQ.2.gz results/bam/spikein/testChIP/testChIP^mapped_CBS138^K67NGQ.sam
+2026-12-05,23:06:09 :: INFO :: Mapping all input reads to spikein genome
+2026-12-05,23:06:09 :: INFO :: [EXEC] bwa-mem2 mem -v 1 -t 4 tests/CBS138/CBS138.fa tests/testChIP.input_R1.fastq.gz tests/testChIP.input_R2.fastq.gz > results/bam/spikein/testChIP.input/testChIP.input^mapped_CBS138^K67NGQ.sam
+2026-12-05,23:06:11 :: INFO :: [EXEC] samtools fastq -@ 4 -f 12 -F 256 -c 6 -1 results/fastq/spikein/testChIP.input/testChIP.input^unmapped_CBS138^K67NGQ.1.gz -2 results/fastq/spikein/testChIP.input/testChIP.input^unmapped_CBS138^K67NGQ.2.gz results/bam/spikein/testChIP.input/testChIP.input^mapped_CBS138^K67NGQ.sam
+2026-12-05,23:06:12 :: INFO :: Mapping sample reads (not on spikein) to reference genome
+2026-12-05,23:06:12 :: INFO :: [EXEC] bwa-mem2 mem -v 1 -t 4 tests/R64-1-1/R64-1-1.fa results/fastq/spikein/testChIP/testChIP^unmapped_CBS138^K67NGQ.1.gz results/fastq/spikein/testChIP/testChIP^unmapped_CBS138^K67NGQ.2.gz > results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^K67NGQ.sam
+2026-12-05,23:06:15 :: INFO :: [EXEC] samtools fastq -@ 4 -f 12 -F 256 -c 6 -1 results/fastq/spikein/testChIP/testChIP^unmapped_CBS138^K67NGQ.1.gz -2 results/fastq/spikein/testChIP/testChIP^unmapped_CBS138^K67NGQ.2.gz results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^K67NGQ.sam
+2026-12-05,23:06:15 :: INFO :: Mapping input reads (not on spikein) to reference genome
+2026-12-05,23:06:15 :: INFO :: [EXEC] bwa-mem2 mem -v 1 -t 4 tests/R64-1-1/R64-1-1.fa results/fastq/spikein/testChIP.input/testChIP.input^unmapped_CBS138^K67NGQ.1.gz results/fastq/spikein/testChIP.input/testChIP.input^unmapped_CBS138^K67NGQ.2.gz > results/bam/genome/testChIP.input/testChIP.input^unmapped_CBS138^mapped_R64-1-1^K67NGQ.sam
+2026-12-05,23:06:17 :: INFO :: [EXEC] samtools fastq -@ 4 -f 12 -F 256 -c 6 -1 results/fastq/spikein/testChIP.input/testChIP.input^unmapped_CBS138^K67NGQ.1.gz -2 results/fastq/spikein/testChIP.input/testChIP.input^unmapped_CBS138^K67NGQ.2.gz results/bam/genome/testChIP.input/testChIP.input^unmapped_CBS138^mapped_R64-1-1^K67NGQ.sam
+2026-12-05,23:06:17 :: INFO :: Filtering calibration BAMs (4 files)
+2026-12-05,23:06:17 :: INFO :: [EXEC] samtools fixmate -@ 4 --output-fmt bam -m results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^K67NGQ.sam - | samtools sort -@ 4 --output-fmt bam -T results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^K67NGQ.sam_sorting - | samtools markdup -@ 4 --output-fmt bam -r -f results/stats/testChIP/testChIP^markdup^K67NGQ.txt - - | samtools view -@ 4 --output-fmt bam -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10 -1 -b - | samtools sort --write-index -@ 4 --output-fmt bam -l 9 -T results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^K67NGQ.sam_sorting2 -o results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam
+2026-12-05,23:06:22 :: INFO :: [EXEC] samtools fixmate -@ 4 --output-fmt bam -m results/bam/spikein/testChIP/testChIP^unmapped_R64-1-1^mapped_CBS138^K67NGQ.sam - | samtools sort -@ 4 --output-fmt bam -T results/bam/spikein/testChIP/testChIP^unmapped_R64-1-1^mapped_CBS138^K67NGQ.sam_sorting - | samtools markdup -@ 4 --output-fmt bam -r - - | samtools view -@ 4 --output-fmt bam -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10 -1 -b - | samtools sort --write-index -@ 4 --output-fmt bam -l 9 -T results/bam/spikein/testChIP/testChIP^unmapped_R64-1-1^mapped_CBS138^K67NGQ.sam_sorting2 -o results/bam/spikein/testChIP/testChIP^unmapped_R64-1-1^mapped_CBS138^filtered^K67NGQ.bam
+2026-12-05,23:06:24 :: INFO :: [EXEC] samtools fixmate -@ 4 --output-fmt bam -m results/bam/genome/testChIP.input/testChIP.input^unmapped_CBS138^mapped_R64-1-1^K67NGQ.sam - | samtools sort -@ 4 --output-fmt bam -T results/bam/genome/testChIP.input/testChIP.input^unmapped_CBS138^mapped_R64-1-1^K67NGQ.sam_sorting - | samtools markdup -@ 4 --output-fmt bam -r -f results/stats/testChIP.input/testChIP.input^markdup^K67NGQ.txt - - | samtools view -@ 4 --output-fmt bam -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10 -1 -b - | samtools sort --write-index -@ 4 --output-fmt bam -l 9 -T results/bam/genome/testChIP.input/testChIP.input^unmapped_CBS138^mapped_R64-1-1^K67NGQ.sam_sorting2 -o results/bam/genome/testChIP.input/testChIP.input^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam
+2026-12-05,23:06:27 :: INFO :: [EXEC] samtools fixmate -@ 4 --output-fmt bam -m results/bam/spikein/testChIP.input/testChIP.input^unmapped_R64-1-1^mapped_CBS138^K67NGQ.sam - | samtools sort -@ 4 --output-fmt bam -T results/bam/spikein/testChIP.input/testChIP.input^unmapped_R64-1-1^mapped_CBS138^K67NGQ.sam_sorting - | samtools markdup -@ 4 --output-fmt bam -r - - | samtools view -@ 4 --output-fmt bam -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10 -1 -b - | samtools sort --write-index -@ 4 --output-fmt bam -l 9 -T results/bam/spikein/testChIP.input/testChIP.input^unmapped_R64-1-1^mapped_CBS138^K67NGQ.sam_sorting2 -o results/bam/spikein/testChIP.input/testChIP.input^unmapped_R64-1-1^mapped_CBS138^filtered^K67NGQ.bam
+2026-12-05,23:06:28 :: INFO :: Scaling factor for testChIP: 6.187957 (ORI=1.2558)
+2026-12-05,23:06:28 :: INFO :: Generating CPM track for sample (spikein-calibrated run)
+2026-12-05,23:06:28 :: INFO :: [EXEC] bamCoverage --bam results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam --outFileName results/tracks/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^K67NGQ.CPM.bw --binSize 1 --numberOfProcessors 4  --normalizeUsing CPM --skipNonCoveredRegions --extendReads --samFlagExclude 1024 
+2026-12-05,23:06:33 :: INFO :: Generating CPM track for input (spikein-calibrated run)
+2026-12-05,23:06:33 :: INFO :: [EXEC] bamCoverage --bam results/bam/genome/testChIP.input/testChIP.input^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam --outFileName results/tracks/testChIP.input/testChIP.input^unmapped_CBS138^mapped_R64-1-1^K67NGQ.CPM.bw --binSize 1 --numberOfProcessors 4  --normalizeUsing CPM --skipNonCoveredRegions --extendReads --samFlagExclude 1024 
+2026-12-05,23:06:39 :: INFO :: Generating sample/input ratio track (spikein-calibrated run)
+2026-12-05,23:06:39 :: INFO :: [EXEC] bamCompare -b1 results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam -b2 results/bam/genome/testChIP.input/testChIP.input^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam --outFileName results/tracks/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^K67NGQ.vs-testChIP.input.bw --scaleFactorsMethod readCount --operation ratio --skipZeroOverZero --skipNAs --numberOfProcessors 4  --binSize 5 --skipNonCoveredRegions --extendReads --samFlagExclude 1024
+2026-12-05,23:06:47 :: INFO :: Generating sample/input log2 ratio track (spikein-calibrated run)
+2026-12-05,23:06:47 :: INFO :: [EXEC] bamCompare -b1 results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam -b2 results/bam/genome/testChIP.input/testChIP.input^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam --outFileName results/tracks/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^K67NGQ.vs-testChIP.input.log2.bw --scaleFactorsMethod readCount --operation log2 --skipZeroOverZero --skipNAs --numberOfProcessors 4  --binSize 5 --skipNonCoveredRegions --extendReads --samFlagExclude 1024
+2026-12-05,23:06:56 :: INFO :: Generating spikein-scaled CPM track
+2026-12-05,23:06:56 :: INFO :: [EXEC] bamCoverage --bam results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam --outFileName results/tracks/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^K67NGQ.CPM.calibrated.bw --binSize 1 --numberOfProcessors 4  --normalizeUsing None --scaleFactor 6.187956577703193 --skipNonCoveredRegions --extendReads --samFlagExclude 1024
+2026-12-05,23:07:03 :: INFO :: Calling peaks: testChIP_vs-testChIP.input_genome-R64-1-1_K67NGQ
+2026-12-05,23:07:03 :: INFO :: [EXEC] macs3 callpeak -t results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam -c results/bam/genome/testChIP.input/testChIP.input^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam --format BAMPE --gsize 13000000 --outdir results/peaks/testChIP --name testChIP_vs-testChIP.input_genome-R64-1-1_K67NGQ
+2026-12-05,23:07:06 :: INFO :: Writing the run's statistics in results/stats
+2026-12-05,23:07:06 :: INFO :: [EXEC] samtools flagstat -@ 4 results/bam/genome/testChIP/testChIP^mapped_R64-1-1^K67NGQ.sam > results/stats/testChIP/testChIP.flagstat.txt
+2026-12-05,23:07:06 :: INFO :: [EXEC] samtools stats -@ 4 results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam > results/stats/testChIP/testChIP.stats.txt
+2026-12-05,23:07:06 :: INFO :: [EXEC] samtools flagstat -@ 4 results/bam/genome/testChIP.input/testChIP.input^mapped_R64-1-1^K67NGQ.sam > results/stats/testChIP.input/testChIP.input.flagstat.txt
+2026-12-05,23:07:06 :: INFO :: [EXEC] samtools stats -@ 4 results/bam/genome/testChIP.input/testChIP.input^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam > results/stats/testChIP.input/testChIP.input.stats.txt
+2026-12-05,23:07:06 :: INFO :: [EXEC] samtools view -c -F 0xd04 results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam
+2026-12-05,23:07:06 :: INFO :: [EXEC] samtools view -c -F 0xd04 -L results/peaks/testChIP/testChIP_vs-testChIP.input_genome-R64-1-1_K67NGQ_peaks.narrowPeak results/bam/genome/testChIP/testChIP^unmapped_CBS138^mapped_R64-1-1^filtered^K67NGQ.bam
+2026-12-05,23:07:07 :: INFO :: The report of testChIP: results/testChIP.report.txt, results/testChIP.report.html, results/testChIP.report_mqc.yaml
+2026-12-05,23:07:07 :: INFO :: Pipeline completed successfully: BAM files, tracks, peaks and report written after 0h 1m 12s

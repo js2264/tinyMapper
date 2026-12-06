@@ -142,7 +142,16 @@ def test_logfile_in_logs_dir(paths):
     assert "logs" in str(paths.logfile)
     assert paths.logfile.name.endswith(".log")
     assert paths.errfile.name.endswith(".err")
-    assert "ABCDEF" in paths.logfile.name
+
+
+def test_log_is_named_after_the_sample_and_the_start(paths):
+    """CONVENTIONS.md § 11: logs/<sample>.tinymapper_<YYYYMMDDHHMMSS>.log; the
+    hash is in the log's header, not its name."""
+    stamp = paths.started.strftime("%Y%m%d%H%M%S")
+    assert paths.logfile.name == f"JS001.tinymapper_{stamp}.log"
+    assert paths.errfile.name == f"JS001.tinymapper_{stamp}.err"
+    assert paths.scriptfile.name == f"JS001.tinymapper_{stamp}_script.txt"
+    assert "ABCDEF" not in paths.logfile.name
 
 
 def test_statfile(paths):

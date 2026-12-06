@@ -7,14 +7,16 @@ dependencies:
   # Alignment
   - bwa-mem2
   - bowtie2
-  - star
+  # bioconda's builds of 2.7.11b need htslib older than 1.25: without this
+  # floor, the solver takes the newest samtools, and STAR 2.7.10b.
+  - star>=2.7.11b
   # SAM/BAM processing
   - samtools>1.23
   # Coverage tracks and peak calling
   - deeptools
   - macs3
   # Hi-C pipeline
-  - hicstuff>=3.2.5
+  - hicstuff>=4.1.0
   - cooler
   # Genome tools
   - bedtools
@@ -24,7 +26,9 @@ dependencies:
   - mawk
   - tree
   - java-jdk
-  # Python package itself
+  # Python package itself: the release env/conda-lock.yml is locked for.
+  # bump-my-version moves it; lock again once the release is on PyPI
+  # (docs/contributing.md).
   - pip
   - pip:
-    - git+https://github.com/js2264/tinyMapper.git
+    - tinymapper==0.14.25

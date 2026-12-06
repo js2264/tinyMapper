@@ -1,0 +1,38 @@
+# hicstuff report of testHiC: MultiQC custom content (General Statistics); multiqc finds it.
+id: hicstuff
+section_name: hicstuff
+description: 'hicstuff runs: the read pairs, the share of the reads mapped, the PCR
+  duplicates and the trans ratio (format 1).'
+plot_type: generalstats
+pconfig:
+- read_pairs:
+    title: Read pairs
+    description: Read pairs sequenced, as counted before the alignment
+    format: '{:,.0f}'
+    min: 0
+- mapped_reads_pct:
+    title: Mapped
+    description: Share of the reads mapped with the run's minimum quality
+    suffix: '%'
+    min: 0
+    max: 100
+    format: '{:,.2f}'
+- duplicates_pct:
+    title: Duplicates
+    description: Share of the mapped pairs that are PCR duplicates (runs with -D)
+    suffix: '%'
+    min: 0
+    max: 100
+    format: '{:,.2f}'
+- trans_ratio:
+    title: Trans
+    description: Share of the final pairs that join two contigs
+    min: 0
+    max: 1
+    format: '{:,.4f}'
+data:
+  testHiC:
+    read_pairs: 100000
+    mapped_reads_pct: 75.769
+    duplicates_pct: 0.9201461136542285
+    trans_ratio: 0.2218482546398692
