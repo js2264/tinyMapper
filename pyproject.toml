@@ -45,7 +45,8 @@ dependencies = [
 ]
 
 [dependency-groups]
-# Never published (CONVENTIONS.md § 2): `uv sync` installs dev.
+# Never published (CONVENTIONS.md § 2): `uv sync` installs dev, and
+# `uv run --only-group docs …` the docs alone.
 dev = [
     "bump-my-version>=1.2",
     # Locks env/tinymapper.yaml into env/conda-lock.yml (docs/contributing.md).
@@ -62,6 +63,10 @@ dev = [
     "pytest-cov>=6",
     "ruff>=0.15.12",
     "ty>=0.0.38",
+]
+docs = [
+    "zensical>=0.0.43",
+    "mkdocstrings[python]>=0.25",
 ]
 
 [project.urls]
