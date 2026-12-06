@@ -14,7 +14,7 @@ dependencies:
   - deeptools
   - macs3
   # Hi-C pipeline
-  - hicstuff>=3.2.5
+  - hicstuff>=4.1.0
   - cooler
   # Genome tools
   - bedtools

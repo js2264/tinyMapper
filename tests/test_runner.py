@@ -411,6 +411,47 @@ def test_single_end_rna_stranded_tracks_with_extend_reads(tmp_path):
 
 
 # ------------------------------------------------------------------ #
+#  Hi-C (dry-run)                                                      #
+# ------------------------------------------------------------------ #
+
+
+def test_hic_maps_with_bwa_by_default(tmp_path):
+    """5spm, the default since 0.15.0: hicstuff builds bwa's index if the
+    genome has none, in the run's own temporary directory."""
+    cmds = _dry_run_commands(tmp_path, "hic")
+    results = tmp_path / "results"
+    (pipeline,) = [c for c in cmds if c.startswith("hicstuff pipeline ")]
+    assert "--mapping 5spm " in pipeline
+    assert "--prefix JS001^TSTRUN " in pipeline
+    assert f"--tmpdir {results / 'tmp' / 'JS001^TSTRUN'} " in pipeline
+    assert not [c for c in cmds if ".bt2" in c]
+    # hicstuff's report, under the sample's name, beside the contact maps
+    (report,) = [c for c in cmds if c.startswith("hicstuff report ")]
+    assert "--prefix JS001 " in report
+    assert f"--outdir {results / 'matrices' / 'JS001'} " in report
+
+
+def test_hic_copies_the_bwa_index_beside_the_genome(tmp_path):
+    from tinymapper.modes.hic import BWA_INDEX
+
+    genome = _make_genome_dir(tmp_path)
+    for suffix in BWA_INDEX:
+        Path(f"{genome}.fa{suffix}").touch()
+    copies = [c for c in _dry_run_commands(tmp_path, "hic") if c.startswith("cp ")]
+    assert len(copies) == 1 + len(BWA_INDEX)
+
+
+def test_hic_mapped_with_bowtie2_needs_its_index(tmp_path):
+    options = "--mapping iterative --duplicates --filter --plot --no-cleanup"
+    with pytest.raises(AssertionError):
+        _dry_run_commands(tmp_path, "hic", hicstuff_opts=options)
+    for suffix in (".1.bt2", ".2.bt2", ".3.bt2", ".4.bt2", ".rev.1.bt2", ".rev.2.bt2"):
+        Path(f"{tmp_path / 'genome' / 'W303'}{suffix}").touch()
+    cmds = _dry_run_commands(tmp_path, "hic", hicstuff_opts=options)
+    assert len([c for c in cmds if c.startswith("cp ") and ".bt2" in c]) == 6
+
+
+# ------------------------------------------------------------------ #
 #  The statistics (dry-run)                                            #
 # ------------------------------------------------------------------ #
 

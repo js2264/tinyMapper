@@ -429,8 +429,13 @@ def test_hic():
     assert sections["hicstuff"]["report"] == "matrices/testHiC/testHiC.report.html"
     mqc = yaml.safe_load((hicstuff / "testHiC.report_mqc.yaml").read_text())
     assert (mqc["id"], list(mqc["data"])) == ("hicstuff", ["testHiC"])
-    # The pipeline's own report, under <sample>^<hash>, is gone
+    # The pipeline's own report, under <sample>^<hash>, is gone. With -k,
+    # hicstuff's temporary directory keeps its files, but not the bwa index it
+    # built there, as large as the genome's (without -k: test_hic_bowtie2)
     assert not list(output.glob("testHiC^*.report*"))
+    (tmp,) = (output / "tmp").glob("testHiC^*")
+    assert list(tmp.glob("*.pairs"))
+    assert not [path for path in tmp.iterdir() if path.is_dir()]
 
 
 @requires_env
@@ -504,6 +509,37 @@ def test_shotgun_se():
     assert result.returncode == 0, "shotgun failed"
     sections = _check_run(TESTS_RESULTS_DIR / "shotgun", "testShotgun_se", "shotgun")
     assert sections["reads"]["paired"] == "false"
+
+
+@requires_env
+def test_hic_bowtie2():
+    """Hi-C mapped with bowtie2, as tinymapper did by default before 0.15.0."""
+    output = TESTS_RESULTS_DIR / "hic_bowtie2"
+    hicstuff = "--mapping iterative --duplicates --filter --plot --no-cleanup"
+    result = _run(
+        [
+            "-m",
+            "HiC",
+            "-s",
+            _sample("testHiC"),
+            "-g",
+            _genome("R64-1-1/R64-1-1"),
+            "--binning",
+            "2000",
+            "--restriction",
+            "DpnII,HinfI",
+            "--hicstuff",
+            hicstuff,
+        ],
+        output,
+    )
+    assert result.returncode == 0, "HiC (bowtie2) failed"
+    sections = _check_run(output, "testHiC", "HiC")
+    assert sections["run"]["hicstuff"] == hicstuff
+    (hicstuff_log,) = output.glob("testHiC^*.hicstuff_*.log")
+    assert "--mapping iterative" in read_header(hicstuff_log)["cmd"]
+    assert (output / "matrices" / "testHiC" / "testHiC.report.txt").is_file()
+    assert not list((output / "tmp").glob("testHiC^*"))
 
 
 @requires_env

@@ -474,6 +474,13 @@ class RunPaths:
         return self.outdir / "tmp"
 
     @property
+    def hicstuff_tmp_dir(self) -> Path:
+        """hicstuff's temporary directory, this run's own: its BAMs, its pairs
+        before they are compressed, and the bwa index it builds or links for
+        mapping mode 5spm. The run removes it at its end."""
+        return self.outdir / "tmp" / f"{self.sample_base}^{self.hash_}"
+
+    @property
     def hic_genome_fasta(self) -> Path:
         return self.outdir / "tmp" / f"{self.sample_base}^{self.hash_}.genome.fasta"
 

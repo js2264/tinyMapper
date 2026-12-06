@@ -311,6 +311,10 @@ class TinyMapperRunner:
             raise RuntimeError(
                 "macs3 not found in PATH. Install it via: micromamba install -c bioconda macs3"
             )
+        if spec.mode == TinyMapperMode.hic:
+            from tinymapper.modes.hic import check_hicstuff
+
+            check_hicstuff(spec)
 
     def _validate_genome_index(self, is_spikein: bool = False) -> None:
         spec = self.spec
@@ -331,14 +335,19 @@ class TinyMapperRunner:
                     f"--genomeFastaFiles {genome_fa} --genomeDir {star_dir}"
                 )
         elif spec.mode == TinyMapperMode.hic:
-            # hicstuff calls bowtie2 internally — keep bowtie2 index for this mode.
-            for ext in [".1.bt2", ".2.bt2", ".3.bt2", ".4.bt2", ".rev.1.bt2", ".rev.2.bt2"]:
-                idx = Path(str(genome_base) + ext)
-                if not idx.exists():
-                    raise RuntimeError(
-                        f"bowtie2 {label} index file missing: {idx}\n"
-                        f"Build it with: bowtie2-build {genome_fa} {genome_base}"
-                    )
+            from tinymapper.modes.hic import BOWTIE2_INDEX, hicstuff_aligner
+
+            # hicstuff aligns with bowtie2 unless its options say otherwise
+            # (mapping mode 5spm aligns with bwa, and builds bwa's index if
+            # the genome has none).
+            if hicstuff_aligner(spec.hicstuff_opts) == "bowtie2":
+                for ext in BOWTIE2_INDEX:
+                    idx = Path(str(genome_base) + ext)
+                    if not idx.exists():
+                        raise RuntimeError(
+                            f"bowtie2 {label} index file missing: {idx}\n"
+                            f"Build it with: bowtie2-build {genome_fa} {genome_base}"
+                        )
         else:
             # bwa-mem2 index files are named after the FASTA file.
             for ext in [".0123", ".bwt.2bit.64", ".amb", ".ann", ".pac"]:
@@ -465,6 +474,10 @@ class TinyMapperRunner:
 
     def _cleanup_on_failure(self) -> None:
         """Remove any files matching this run's hash on failure (skipped with -k)."""
+        if self.spec.mode == TinyMapperMode.hic:
+            from tinymapper.modes.hic import remove_hicstuff_tmp
+
+            remove_hicstuff_tmp(self.spec, self.paths)
         if self.spec.keep_intermediate:
             return
         for path in self.spec.output.rglob(f"*{self.spec.hash}*"):

@@ -199,9 +199,13 @@ click.rich_click.OPTION_GROUPS = {
     "-hic",
     "--hicstuff",
     "hicstuff_opts",
-    default="--mapping iterative --duplicates --filter --plot --no-cleanup",
+    default="--mapping 5spm --duplicates --filter --plot --no-cleanup",
     show_default=True,
-    help="Extra arguments passed to hicstuff pipeline.",
+    help=(
+        "Extra arguments passed to hicstuff pipeline.  The default maps with "
+        "bwa mem -5SPM (hicstuff 4.1.0 or newer); '--mapping iterative' maps "
+        "with bowtie2, as tinymapper did before 0.15.0."
+    ),
 )
 @click.option(
     "-re",

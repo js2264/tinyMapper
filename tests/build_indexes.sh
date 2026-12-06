@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The indexes of the test genomes, built beside their FASTA files: bwa-mem2's
-# (ChIP-seq, ATAC-seq, MNase-seq, shotgun) and bowtie2's (Hi-C). Git keeps the
-# FASTA files only: the indexes, 180 MB, are built from them (CONVENTIONS.md
-# § 13).
+# (ChIP-seq, ATAC-seq, MNase-seq, shotgun) and bowtie2's (Hi-C mapped with
+# bowtie2: --hicstuff '--mapping iterative ...'). Git keeps the FASTA files
+# only: the indexes, 180 MB, are built from them (CONVENTIONS.md § 13). Hi-C's
+# default mapping, 5spm, needs no index: hicstuff builds bwa's for the run.
 #
 # Usage: bash tests/build_indexes.sh [THREADS]. An index that is complete is
 # kept; one with a file missing is built again. The integration tests run it.

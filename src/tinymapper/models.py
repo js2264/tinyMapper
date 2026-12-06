@@ -67,7 +67,9 @@ class JobSpec(BaseModel):
     keep_intermediate: bool = False  # --keepIntermediate flag
 
     # ---- HiC-specific ----
-    hicstuff_opts: str = "--mapping iterative --duplicates --filter --plot --no-cleanup"
+    # hicstuff's 5spm mapping (bwa mem -5SPM), the default since 0.15.0:
+    # hicstuff 4.1.0 added it, and builds bwa's index when a genome has none.
+    hicstuff_opts: str = "--mapping 5spm --duplicates --filter --plot --no-cleanup"
     restriction: str = "HpaII,HinfI"
     binning: str = "500"
     balance_opts: str = "--cis-only --min-nnz 3 --mad-max 7"
