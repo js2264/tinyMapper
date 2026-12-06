@@ -10,10 +10,12 @@ from tinymapper.models import JobSpec
 from tinymapper.runner import TinyMapperRunner
 from tinymapper.report import read_report
 
-spec = JobSpec(mode="ChIP", sample="reads/JS001", genome="genomes/R64-1-1/R64-1-1", output="results")
-TinyMapperRunner(spec).run()                       # 0 when the run went to its end
+spec = JobSpec(
+    mode="ChIP", sample="reads/JS001", genome="genomes/R64-1-1/R64-1-1", output="results"
+)
+TinyMapperRunner(spec).run()  # 0 when the run went to its end
 sections, tables = read_report("results/JS001.report.txt")
-sections["reads"]["kept_pct"]                      # '50.74': values are text
+sections["reads"]["kept_pct"]  # '50.74': values are text
 ```
 
 ## `tinymapper.models`

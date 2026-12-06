@@ -30,7 +30,5 @@ repos:
         name: ruff format
         entry: uv run --locked ruff format --force-exclude
         language: system
-        # Not Markdown: the locked ruff formats it in preview mode only, and
-        # fails on any Markdown file otherwise.
-        types_or: [python, pyi, jupyter]
+        types_or: [python, pyi, jupyter, markdown]
         require_serial: true
