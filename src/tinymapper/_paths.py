@@ -9,7 +9,7 @@ path strings manually.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -30,6 +30,7 @@ class RunPaths:
     mnase_max:      MNase maximum fragment size
     mode:           mode string (for track naming)
     hic_base_rez:   lowest HiC resolution bin
+    started:        when the run started, in local time: it names the log
     """
 
     outdir: Path
@@ -42,6 +43,7 @@ class RunPaths:
     mnase_max: str = "200"
     mode: str = ""
     hic_base_rez: str = "500"
+    started: datetime = field(default_factory=datetime.now)
 
     # ------------------------------------------------------------------ #
     #  Log / tracking                                                      #
@@ -52,16 +54,22 @@ class RunPaths:
         return datetime.now().strftime("%y%m%d")
 
     @property
+    def log_stem(self) -> str:
+        """The name of the run's log without its extension (CONVENTIONS.md § 11):
+        ``<sample>.tinymapper_<YYYYMMDDHHMMSS>``, the time the run started."""
+        return f"{self.sample_base}.tinymapper_{self.started:%Y%m%d%H%M%S}"
+
+    @property
     def logfile(self) -> Path:
-        return self.outdir / "logs" / f"{self._date}-{self.sample_base}_{self.hash_}.log"
+        return self.outdir / "logs" / f"{self.log_stem}.log"
 
     @property
     def errfile(self) -> Path:
-        return self.outdir / "logs" / f"{self._date}-{self.sample_base}_{self.hash_}.err"
+        return self.outdir / "logs" / f"{self.log_stem}.err"
 
     @property
     def scriptfile(self) -> Path:
-        return self.outdir / "logs" / f"{self._date}-{self.sample_base}_{self.hash_}_script.txt"
+        return self.outdir / "logs" / f"{self.log_stem}_script.txt"
 
     @property
     def tmpfile(self) -> Path:

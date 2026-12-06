@@ -337,7 +337,11 @@ def _dry_run_commands(
         runner = TinyMapperRunner(spec)
         assert runner.run() == 0
     log = runner.paths.logfile.read_text()
-    return [line.removeprefix("[EXEC] ") for line in log.splitlines() if line.startswith("[EXEC] ")]
+    return [match[1] for line in log.splitlines() if (match := _EXEC.match(line))]
+
+
+#: A command the run logs: ``<date> :: INFO :: [EXEC] <command>``.
+_EXEC = re.compile(r"^\S+ :: INFO :: \[EXEC\] (.*)$")
 
 
 def _track_commands(cmds: list[str]) -> list[str]:
@@ -404,3 +408,35 @@ def test_single_end_rna_stranded_tracks_with_extend_reads(tmp_path):
     assert len(stranded) == 2
     for cmd in stranded:
         assert "--extendReads 150 " in cmd
+
+
+# ------------------------------------------------------------------ #
+#  The log                                                             #
+# ------------------------------------------------------------------ #
+
+
+def test_a_run_never_takes_the_log_of_another(tmp_path, monkeypatch):
+    """Two runs of a sample that start in the same second: the log is named
+    after the second, so the second run starts in the next one."""
+    from datetime import datetime
+
+    monkeypatch.setattr("tinymapper.runner.time.sleep", lambda seconds: None)
+    for name in ("JS001_R1.fq.gz", "JS001_R2.fq.gz"):
+        (tmp_path / name).touch()
+    spec = JobSpec(
+        mode="shotgun",
+        sample=str(tmp_path / "JS001"),
+        genome=str(_make_genome_dir(tmp_path)),
+        output=tmp_path / "results",
+        dry_run=True,
+    )
+    runner = TinyMapperRunner(spec)
+    runner.paths.started = datetime(2026, 1, 1)
+    taken = runner.paths.logfile
+    taken.parent.mkdir(parents=True)
+    taken.write_text("another run's log\n")
+    with patch("shutil.which", return_value="/usr/bin/fake"):
+        assert runner.run() == 0
+    assert taken.read_text() == "another run's log\n"
+    assert runner.paths.logfile != taken
+    assert runner.paths.logfile.read_text().startswith("## tinymapper: v")

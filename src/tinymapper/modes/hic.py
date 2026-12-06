@@ -110,10 +110,9 @@ def _distance_law(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
     if spec.dry_run:
         run_cmd(cmd, log_file, spec.dry_run)
     else:
+        logger.info("[EXEC] %s", cmd)
         try:
             subprocess.run(cmd, shell=True, check=True)
-            with open(log_file, "a") as fh:
-                fh.write(f"[EXEC] {cmd}\n")
         except subprocess.CalledProcessError:
             logger.warning("hicstuff distancelaw failed — continuing without it")
 

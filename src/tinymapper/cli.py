@@ -8,12 +8,14 @@ legacy call surface continues to work unchanged.
 from __future__ import annotations
 
 import logging
+import shlex
 import sys
 from pathlib import Path
 
 import rich_click as click
 
 from tinymapper import __version__
+from tinymapper._logging import DATE_FORMAT, LOG_FORMAT
 from tinymapper.models import JobSpec, TinyMapperMode
 from tinymapper.runner import TinyMapperRunner
 
@@ -293,11 +295,7 @@ def cli(
       tinymapper -m RNA  -s ~/AB4  -g ~/genomes/W303/W303 -o ~/results
       tinymapper -m HiC  -s ~/CH266 -g ~/genomes/W303/W303 --binning 1000
     """
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s | %(levelname)s | %(message)s",
-        datefmt="%y-%m-%d %H:%M:%S",
-    )
+    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, datefmt=DATE_FORMAT)
 
     try:
         spec = JobSpec(
@@ -327,6 +325,7 @@ def cli(
         click.echo(f"Error: {exc}", err=True)
         sys.exit(1)
 
-    runner = TinyMapperRunner(spec)
+    command = shlex.join(["tinymapper", *sys.argv[1:]])
+    runner = TinyMapperRunner(spec, command=command)
     exit_code = runner.run()
     sys.exit(exit_code)
