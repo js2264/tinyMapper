@@ -74,8 +74,12 @@ tinymapper -m HiC -s ~/reads/JS001 -g ~/genomes/W303/W303 \
 
 In `--output`, for a sample `JS001` ([File names](../formats.md#file-names)):
 
-- `matrices/JS001/`: the contact maps, `…^<hash>.cool` and `.mcool`, and
-  hicstuff's report, `JS001.report.txt`, `.report_mqc.yaml` and
+- `matrices/JS001/`: the contact maps, `…^<hash>.cool` and `.mcool`; with
+  hicstuff 4.3.0 or newer, its three orientation maps, `….same_strand.mcool`
+  (`++` and `--` pairs), `….inward.mcool` (`+-`) and `….outward.mcool`
+  (`-+`), at the same resolutions, unbalanced, of the pairs before `--filter`
+  ([hicstuff's orientation maps](https://koszullab.github.io/hicstuff/formats/#orientation-maps));
+  and hicstuff's report, `JS001.report.txt`, `.report_mqc.yaml` and
   `.report.html`;
 - `pairs/JS001/`: the pairs kept, `…^<hash>.valid_idx_pcrfree.pairs.gz`, the
   fragments, `.frags.tsv`, and hicstuff's plots of the pairs;

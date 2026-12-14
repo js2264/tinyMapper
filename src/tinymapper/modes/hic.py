@@ -66,6 +66,10 @@ NUCLEOSOME_FILES = {
     "nucleosome_positions.bw": "sample_nucleosome_positions_track",
     "nucleosome_coverage.bw": "sample_nucleosome_coverage_track",
 }
+#: The orientation maps hicstuff pipeline writes beside the contact map
+#: (hicstuff 4.3.0 or newer), after its prefix: the pairs of each orientation,
+#: same strand (++ and --), inward (+-) and outward (-+), unbalanced.
+ORIENTATION_MAPS = ("same_strand", "inward", "outward")
 #: hicstuff's reason to refuse --filter with a restriction that cuts at no site.
 FILTER_NEEDS_SITES = (
     "Filtering 3C events (-f) needs restriction enzymes: MNase, DNase and chunk sizes cut at "
@@ -503,6 +507,14 @@ def _move_outputs(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
     _mv(spec.output / f"{prefix}_{base_rez}.cool", paths.sample_cool)
     _mv(spec.output / f"{prefix}.cool", paths.sample_cool)
     _mv(spec.output / f"{prefix}.mcool", paths.sample_mcool)
+    # The orientation maps beside it (hicstuff 4.3.0 or newer), at the same
+    # resolutions
+    for name in ORIENTATION_MAPS:
+        for extension in (".mcool", ".cool"):
+            _mv(
+                spec.output / f"{prefix}.{name}{extension}",
+                paths.sample_orientation_map(name, extension),
+            )
 
     # forward + reverse BAMs
     tmp_prefix = paths.hicstuff_tmp_dir / prefix

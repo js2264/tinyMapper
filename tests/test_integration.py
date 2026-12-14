@@ -506,8 +506,14 @@ def test_microc():
     assert len(list(tracks.glob("*.nucleosome_positions.CPM.bw"))) == 1
     assert len(list(tracks.glob("*.nucleosome_coverage.CPM.bw"))) == 1
     assert list((output / "pairs" / "testHiC").glob("*.valid_idx_pcrfree.pairs.gz"))
-    assert list((output / "matrices" / "testHiC").glob("*.mcool"))
+    # The contact map, and its three orientation maps, at its resolutions
+    matrices = output / "matrices" / "testHiC"
+    for name in ("", ".same_strand", ".inward", ".outward"):
+        assert len(list(matrices.glob(f"testHiC^mapped_R64-1-1^*{name}.mcool"))) == (
+            4 if name == "" else 1
+        )
     assert not list(output.glob("testHiC^*.nucleosome*"))
+    assert not list(output.glob("testHiC^*.mcool"))
 
 
 @requires_env
@@ -653,7 +659,13 @@ def test_hic_balance():
     assert result.returncode == 0, "HiC (--balance) failed"
     (hicstuff_log,) = output.glob("testHiC^*.hicstuff_*.log")
     assert "--balancing-args" in read_header(hicstuff_log)["cmd"]
-    (mcool,) = (output / "matrices" / "testHiC").glob("*.mcool")
+    # The contact map, not its orientation maps (hicstuff 4.3.0 or newer),
+    # which are not balanced
+    (mcool,) = [
+        path
+        for path in (output / "matrices" / "testHiC").glob("*.mcool")
+        if not path.name.endswith((".same_strand.mcool", ".inward.mcool", ".outward.mcool"))
+    ]
     weights = subprocess.run(
         _in_env(["python", "-c", _WEIGHTS, str(mcool)]),
         capture_output=True,

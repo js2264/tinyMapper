@@ -311,3 +311,22 @@ def test_the_nucleosomes_of_a_micro_c_run_go_to_its_tracks(mode, tmp_path):
     assert paths.sample_nucleosome_calls.read_text() == "nucleosomes.bed"
     assert Path(f"{paths.sample_pairs_valid_idx_pcrfree}.gz").is_file()
     assert not list(tmp_path.glob("JS001^TSTRUN.*"))
+
+
+@pytest.mark.parametrize("extension", [".mcool", ".cool"])
+def test_the_orientation_maps_go_beside_the_contact_map(extension, tmp_path):
+    """hicstuff's orientation maps, beside the contact map, go to
+    matrices/<sample>/ with it, named as tinymapper names its maps."""
+    spec = JobSpec(
+        mode="hic", sample="reads/JS001", genome="genome/W303", output=tmp_path, hash="TSTRUN"
+    )
+    paths = TinyMapperRunner(spec).paths
+    for name in ("", ".same_strand", ".inward", ".outward"):
+        (tmp_path / f"JS001^TSTRUN{name}{extension}").write_text(name)
+    _move_outputs(spec, paths, tmp_path / "log")
+    matrices = tmp_path / "matrices" / "JS001"
+    assert sorted(path.name for path in matrices.iterdir()) == sorted(
+        f"JS001^mapped_W303^TSTRUN{name}{extension}"
+        for name in ("", ".inward", ".outward", ".same_strand")
+    )
+    assert paths.sample_orientation_map("inward", extension).read_text() == ".inward"

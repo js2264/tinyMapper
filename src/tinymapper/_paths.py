@@ -564,6 +564,17 @@ class RunPaths:
             / f"{self.sample_base}^mapped_{self.genome}^{self.hash_}.mcool"
         )
 
+    def sample_orientation_map(self, name: str, extension: str = ".mcool") -> Path:
+        """An orientation map of a Hi-C run, which hicstuff writes beside its
+        contact map: ``same_strand`` (++ and -- pairs), ``inward`` (+-) or
+        ``outward`` (-+), unbalanced."""
+        return (
+            self.outdir
+            / "matrices"
+            / self.sample_base
+            / f"{self.sample_base}^mapped_{self.genome}^{self.hash_}.{name}{extension}"
+        )
+
     @property
     def sample_hic(self) -> Path:
         return (

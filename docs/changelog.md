@@ -32,6 +32,12 @@ came without notes: their sections are summed up from the history.
   each fragment's centre spread over 40 bp
   ([Nucleosomes](formats.md#nucleosomes)).
   ([#12](https://github.com/js2264/tinyMapper/pull/12))
+- **The orientation maps of a Hi-C or Micro-C run,** which hicstuff 4.3.0
+  writes beside its contact map, go to `matrices/<sample>/` with it:
+  `…^<hash>.same_strand.mcool` (`++` and `--` pairs), `….inward.mcool` (`+-`)
+  and `….outward.mcool` (`-+`), at its resolutions, unbalanced, of the pairs
+  before `--filter`; a Micro-C run's are shifted as its map is.
+  ([#12](https://github.com/js2264/tinyMapper/pull/12))
 - **The nucleosomes of a Micro-C run** (`-m MicroC`, or `-m HiC --restriction
   mnase`), which hicstuff writes, go to `tracks/<sample>/`:
   `…^<hash>.nucleosomes.bed`, `.nucleosome_positions.CPM.bw` and

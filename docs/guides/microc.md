@@ -49,8 +49,11 @@ older one, the run stops before it starts.
 
 ## What it writes
 
-What a [Hi-C run writes](hic.md#what-it-writes), and in `tracks/MP275/`, the
-nucleosomes ([Nucleosomes](../formats.md#nucleosomes)):
+What a [Hi-C run writes](hic.md#what-it-writes), its orientation maps
+included: in `matrices/MP275/`, `….same_strand.mcool` (`++` and `--` pairs),
+`….inward.mcool` (`+-`) and `….outward.mcool` (`-+`), shifted as the contact
+map is, so that together they add up to it, but unbalanced. And in
+`tracks/MP275/`, the nucleosomes ([Nucleosomes](../formats.md#nucleosomes)):
 
 - `…^<hash>.nucleosomes.bed`: the nucleosomes called, 3 bp at each dyad,
   with their scores;
