@@ -9,7 +9,7 @@
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 Map and process ChIP-seq (with or without an input and a spike-in), RNA-seq,
-ATAC-seq, MNase-seq, Hi-C and shotgun reads, one sample at a time: from the
+ATAC-seq, MNase-seq, Hi-C, Micro-C and shotgun reads, one sample at a time: from the
 FASTQ files to filtered BAM files, tracks, peaks or contact maps, with a log
 and a report of each run. tinymapper runs bwa-mem2, STAR, samtools, deepTools,
 MACS3 and [hicstuff](https://github.com/koszullab/hicstuff); it implements no

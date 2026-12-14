@@ -15,8 +15,10 @@ dependencies:
   # Coverage tracks and peak calling
   - deeptools
   - macs3
-  # Hi-C pipeline
-  - hicstuff>=4.1.0
+  # Hi-C pipeline, and the nucleosomes of MNase-seq and Micro-C runs:
+  # hicstuff nucleosomes, and Micro-C maps shifted by 73 bp by default, came
+  # in 4.3.0
+  - hicstuff>=4.3.0
   - cooler
   # Genome tools
   - bedtools

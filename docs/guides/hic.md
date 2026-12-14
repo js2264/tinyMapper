@@ -49,6 +49,16 @@ tinymapper -m HiC -s ~/reads/JS001 -g ~/genomes/W303/W303 \
 hicstuff's temporary files go to `tmp/<sample>^<hash>/`, a folder of the
 run's own, which the run removes at its end.
 
+### Micro-C
+
+A Micro-C library, digested with MNase, has its own mode, `-m MicroC`, which
+runs hicstuff with `--enzyme mnase` ([Micro-C](microc.md)). `-m HiC
+--restriction mnase` runs the same. The default `--hicstuff` then leaves out
+`--filter`, which hicstuff refuses with a restriction that cuts at no site
+(`mnase`, `dnase`, or a chunk size such as `1000`); given in your own
+`--hicstuff` with such a restriction, `--filter` stops the run before it
+starts.
+
 ### Balancing
 
 hicstuff balances each resolution of the `.mcool` with `cooler balance`,

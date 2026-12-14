@@ -1,7 +1,7 @@
 # Why tinymapper?
 
 tinymapper maps and processes ChIP-seq (with or without an input and a
-spike-in), RNA-seq, ATAC-seq, MNase-seq, Hi-C and shotgun reads, one sample
+spike-in), RNA-seq, ATAC-seq, MNase-seq, Hi-C, Micro-C and shotgun reads, one sample
 at a time, with one command: from the FASTQ files to filtered BAM files,
 tracks, peaks or contact maps, with a log and a report.
 

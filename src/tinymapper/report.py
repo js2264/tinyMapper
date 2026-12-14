@@ -553,9 +553,9 @@ def run_section(run: Run) -> dict[str, object]:
         "gsize": spec.gsize if spec.do_peaks else None,
         "extend_reads": spec.extend_reads_len,
         "mnase_sizes": spec.mnase_sizes if spec.mode == TinyMapperMode.mnase else None,
-        "hicstuff": spec.hicstuff_opts if spec.mode == TinyMapperMode.hic else None,
-        "restriction": spec.restriction if spec.mode == TinyMapperMode.hic else None,
-        "binning": spec.binning if spec.mode == TinyMapperMode.hic else None,
+        "hicstuff": spec.hicstuff_opts if spec.is_hic else None,
+        "restriction": spec.restriction if spec.is_hic else None,
+        "binning": spec.binning if spec.is_hic else None,
         "as_single_end": spec.as_single_end if spec.mode == TinyMapperMode.shotgun else None,
     }
 
@@ -738,7 +738,7 @@ def files_section(run: Run) -> dict[str, str | None]:
     BAM, its peaks, its contact maps and hicstuff's report, each None if the
     run has none."""
     spec, paths = run.spec, run.paths
-    hic = spec.mode == TinyMapperMode.hic
+    hic = spec.is_hic
     return {
         "log": _relative(run.log, run.outdir),
         "bam": None if hic else _relative(kept(spec, paths), run.outdir),
@@ -783,7 +783,7 @@ def collect(
         "commands": {"tinymapper": run.header.get("cmd")},
     }
     sizes: list[tuple[int, int]] = []
-    if spec.mode == TinyMapperMode.hic:
+    if spec.is_hic:
         sections["reads"], sections["hicstuff"] = hic_sections(run)
     else:
         sections["reads"] = reads_section(run)
@@ -807,7 +807,7 @@ def collect(
         + [name for name in (txt, mqc) if (report_dir / name).exists()]
     }
     hicstuff_page = hicstuff_report_paths(run)[1]
-    if spec.mode == TinyMapperMode.hic and hicstuff_page.is_file():
+    if spec.is_hic and hicstuff_page.is_file():
         links["hicstuff"] = os.path.relpath(hicstuff_page, report_dir)
     inputs = {"Reads": spec.sample, "Genome": spec.genome}
     if spec.input:
@@ -830,7 +830,7 @@ def _outputs(run: Run) -> list[Path]:
         stats = run.outdir / "stats" / name
         if stats.is_dir():
             found.extend(path for path in stats.iterdir() if path.is_file())
-    if run.spec.mode == TinyMapperMode.hic:
+    if run.spec.is_hic:
         found.extend(path for path in hicstuff_report_paths(run) if path.is_file())
     return found
 

@@ -7,6 +7,65 @@ came without notes: their sections are summed up from the history.
 
 ## Unreleased
 
+### Breaking changes
+
+- **A paired-end MNase-seq run calls its nucleosomes with hicstuff, which it
+  needs, 4.3.0 or newer,** as do Micro-C runs: the conda environment asks for
+  `hicstuff>=4.3.0`. With an older hicstuff, or none, such a run stops before
+  it starts, and says why ([Upgrading](upgrading.md)).
+
+### Added
+
+- **`-m MicroC`, for Micro-C libraries:** a Hi-C run whose restriction is
+  `mnase`, which runs `hicstuff pipeline --enzyme mnase` with `--hicstuff`'s
+  default but `--filter`, which hicstuff refuses with MNase. hicstuff shifts
+  its map to the dyads of its nucleosomes, 73 bp from the 5' end of each
+  mate, its own default, which tinymapper does not pass; `--hicstuff '…
+  --nucleosome-shift auto'` measures the shift on the library instead.
+  `--restriction` takes `mnase` alone with it ([Micro-C](guides/microc.md)).
+- **The nucleosomes of an MNase-seq run,** called by `hicstuff nucleosomes`
+  on the fragments of `--MNaseSizes`, after the three tracks:
+  `tracks/<sample>/…^filtered^<min>-<max>^<hash>.nucleosomes.bed`, BED6+4,
+  3 bp at each dyad, with its scores, and `….nucleosome_positions.CPM.bw`,
+  each fragment's centre spread over 40 bp
+  ([Nucleosomes](formats.md#nucleosomes)).
+- **The nucleosomes of a Micro-C run** (`-m MicroC`, or `-m HiC --restriction
+  mnase`), which hicstuff writes, go to `tracks/<sample>/`:
+  `…^<hash>.nucleosomes.bed`, `.nucleosome_positions.CPM.bw` and
+  `.nucleosome_coverage.CPM.bw`.
+
+### Changed
+
+- **The fragments of `--MNaseSizes` are kept from its smallest to its largest
+  size, both included,** as the documentation said, and as deepTools'
+  `bamCoverage --MNase` and `hicstuff nucleosomes` keep them: from 130 to
+  200 bp by default, where 131 to 199 were. The tracks of a run gain the
+  fragments of these two sizes.
+- **A Hi-C run with a restriction that cuts at no site** (`mnase`, `dnase`, in
+  any case, or a chunk size) runs hicstuff without `--filter` when
+  `--hicstuff` is the default, and says so in its log: hicstuff 4.3.0 refuses
+  to filter the uncuts and loops of restriction fragments that such a
+  restriction does not make. A `--hicstuff` of yours that gives `--filter`
+  (or `-f`) with one stops the run before it starts, with hicstuff's reason.
+
+### Fixed
+
+- **The 40 bp BAM of an MNase-seq run,** `…^filtered^40bp^<hash>.bam`, holds
+  the central 40 bp of each fragment, for both its mates: from the
+  fragment's start, the position of the mate whose template length is
+  positive, `int((size - 40) / 2)` bp further, `40M`, the mate at the same
+  position, a template length of ±40, without bases nor tags. Each record
+  kept its own alignment, moved by half the fragment less 40 from its own
+  position, which put the reverse mates beyond their fragment.
+- **A Hi-C run given `-D`, hicstuff's short `--duplicates`, in `--hicstuff`**
+  finds its pairs without duplicates, for the distance law and the outputs;
+  `-d`, hicstuff's `--distance-law`, was taken for `--duplicates`. The options
+  are read word by word.
+- **The documentation says what `.nuccov.CPM.bw` holds:** for each read, a
+  window of the read's length centred on its fragment's centre, as deepTools'
+  `--centerReads` counts it, 50 bp for reads of 50 bp and 150 for reads of
+  150.
+
 ## [0.15.1] - 2026-12-06
 
 ### Fixed

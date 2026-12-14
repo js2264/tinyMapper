@@ -175,3 +175,23 @@ def test_sample_input_log2_track_with_spikein(paths):
     assert "JS002" in p.name
     assert "CBS138" in p.name
     assert ".log2.bw" in p.name
+
+
+@pytest.mark.parametrize(
+    ("mode", "stem"),
+    [
+        ("MNase", "JS001^mapped_W303^filtered^130-200^ABCDEF"),
+        ("HiC", "JS001^mapped_W303^ABCDEF"),
+        ("MicroC", "JS001^mapped_W303^ABCDEF"),
+    ],
+)
+def test_nucleosome_paths(mode, stem):
+    """The nucleosomes of an MNase-seq run are named after its fragments of
+    the size window, those of a Hi-C run after its pairs; the tracks are
+    CPM tracks, as tinymapper names them."""
+    paths = RunPaths(outdir=Path("/results"), sample_base="JS001", genome="W303", hash_="ABCDEF")
+    paths.mode = mode
+    tracks = Path("/results/tracks/JS001")
+    assert paths.sample_nucleosome_calls == tracks / f"{stem}.nucleosomes.bed"
+    assert paths.sample_nucleosome_positions_track == tracks / f"{stem}.nucleosome_positions.CPM.bw"
+    assert paths.sample_nucleosome_coverage_track == tracks / f"{stem}.nucleosome_coverage.CPM.bw"

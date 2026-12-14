@@ -120,7 +120,7 @@ def _count(cmd: str) -> int:
 
 def write_statistics(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
     """Keep the run's statistics under the sample's name (see the module)."""
-    if spec.mode == TinyMapperMode.hic:
+    if spec.is_hic:
         return
     logger.info("Writing the run's statistics in %s", paths.outdir / "stats")
     names = [(spec.sample_base, False)]

@@ -33,7 +33,7 @@ tinymapper -m ChIP -s ~/reads/JS001 -g ~/genomes/R64-1-1/R64-1-1 -o ~/results
 
 | Option | Default | Description |
 |---|---|---|
-| `-m, --mode` | | The mode: `ChIP`, `RNA`, `ATAC`, `MNase`, `HiC` or `shotgun`, in any case. Each has its guide: [ChIP-seq](guides/chip.md), [RNA-seq](guides/rna.md), [ATAC-seq](guides/atac.md), [MNase-seq](guides/mnase.md), [Hi-C](guides/hic.md), [shotgun](guides/shotgun.md). |
+| `-m, --mode` | | The mode: `ChIP`, `RNA`, `ATAC`, `MNase`, `HiC`, `MicroC` or `shotgun`, in any case. Each has its guide: [ChIP-seq](guides/chip.md), [RNA-seq](guides/rna.md), [ATAC-seq](guides/atac.md), [MNase-seq](guides/mnase.md), [Hi-C](guides/hic.md), [Micro-C](guides/microc.md), [shotgun](guides/shotgun.md). |
 | `-s, --sample` | | The sample's reads, as a path prefix: `~/reads/JS001` for `~/reads/JS001_R1.fq.gz` and `~/reads/JS001_R2.fq.gz` ([how the files are found](formats.md#reads)). Its base name, `JS001`, is the sample's name. |
 | `-g, --genome` | | The genome, as a path prefix: `~/genomes/W303/W303` for `~/genomes/W303/W303.fa`, with its indexes beside it ([Installation](installation.md#the-genome-and-its-indexes)). |
 
@@ -55,12 +55,12 @@ tinymapper -m ChIP -s ~/reads/JS001 -g ~/genomes/R64-1-1/R64-1-1 -o ~/results
 | `-d, --duplicates` | off | Keep the duplicates. By default, `samtools markdup` removes them from paired-end BAMs and flags them in single-end and RNA-seq BAMs, and the tracks leave them out. Hi-C runs follow hicstuff's own `--duplicates`. |
 | `-e, --extend-reads` | | The fragment length to which the tracks extend single-end reads (`bamCoverage --extendReads`), in bp. Required for single-end reads, but for RNA-seq; paired-end reads are extended to their mate. |
 
-#### Hi-C
+#### Hi-C and Micro-C
 
 | Option | Default | Description |
 |---|---|---|
-| `-hic, --hicstuff` | `--mapping 5spm --duplicates --filter --plot --no-cleanup` | The options of `hicstuff pipeline`, in quotes. The default maps with `bwa mem -5SPM`, which needs hicstuff 4.1.0 or newer; `--mapping iterative` maps with bowtie2, as tinymapper did before 0.15.0 ([Hi-C](guides/hic.md)). |
-| `-re, --restriction` | `HpaII,HinfI` | The restriction enzymes, comma-separated, as `hicstuff pipeline --enzyme` takes them. |
+| `-hic, --hicstuff` | `--mapping 5spm --duplicates --filter --plot --no-cleanup`; without `--filter` with `-m MicroC` | The options of `hicstuff pipeline`, in quotes. The default maps with `bwa mem -5SPM`, which needs hicstuff 4.1.0 or newer; `--mapping iterative` maps with bowtie2, as tinymapper did before 0.15.0 ([Hi-C](guides/hic.md)). With `-m MicroC`, or a `--restriction` that cuts at no site (`mnase`, `dnase` or a chunk size), the default runs without `--filter`, which hicstuff refuses with them, and a `--hicstuff` of yours that gives it stops the run before it starts ([Micro-C](guides/microc.md)). |
+| `-re, --restriction` | `HpaII,HinfI`; `mnase` with `-m MicroC` | The restriction enzymes, comma-separated, as `hicstuff pipeline --enzyme` takes them. `-m MicroC` takes `mnase` alone, which needs hicstuff 4.3.0 or newer, as `-m HiC --restriction mnase` does. |
 | `-b, --binning` | `500` | The bin size of the contact map, in bp: the `.mcool`'s finest resolution. |
 | `-ba, --balance` | none: `cooler balance`'s defaults | Arguments of `cooler balance`, which balances each resolution of the `.mcool`, given to hicstuff as `--balancing-args`: `--balance '--cis-only --min-nnz 3'`. `--balancing-args` in `--hicstuff` wins over it. |
 
@@ -75,7 +75,7 @@ tinymapper -m ChIP -s ~/reads/JS001 -g ~/genomes/R64-1-1/R64-1-1 -o ~/results
 
 | Option | Default | Description |
 |---|---|---|
-| `-M, --MNaseSizes` | `130,200` | The smallest and the largest fragment kept for the nucleosome tracks, in bp (paired-end reads). |
+| `-M, --MNaseSizes` | `130,200` | The smallest and the largest fragment kept for the nucleosome tracks and calls, in bp, both included (paired-end reads). |
 
 #### Shotgun
 

@@ -576,3 +576,110 @@ def test_a_calibrated_run_removes_its_spike_in_alignments(tmp_path, keep):
         sam.touch()
     runner._cleanup_intermediates()
     assert [sam.exists() for sam in sams] == [keep, keep]
+
+
+# ------------------------------------------------------------------ #
+#  MNase-seq: the size window, the 40 bp BAM, the nucleosomes (dry-run) #
+# ------------------------------------------------------------------ #
+
+
+def test_mnase_keeps_its_window_both_included(tmp_path):
+    cmds = _dry_run_commands(tmp_path, "mnase")
+    (window,) = [c for c in cmds if "| mawk '/^@/" in c]
+    assert "sqrt(($9^2)) >= 130 && sqrt(($9^2)) <= 200" in window
+
+
+def test_mnase_40bp_bam_is_the_central_40_bp_of_each_fragment(tmp_path):
+    """Both mates of a fragment, from its start, the position of the mate
+    whose TLEN is positive, PNEXT of the other: 40M, TLEN ±40, the mate at
+    the same position, without bases, and the 11 mandatory columns alone."""
+    cmds = _dry_run_commands(tmp_path, "mnase")
+    (cmd,) = [c for c in cmds if '"40M"' in c]
+    assert "start = $9 > 0 ? $4 : $8; pos = start + int((size - 40) / 2);" in cmd
+    assert 'print $1, $2, $3, pos, $5, "40M", $7, pos, ($9 > 0 ? 40 : -40), "*", "*"' in cmd
+    assert "^filtered^40bp^TSTRUN.bam" in cmd
+
+
+def test_mnase_calls_the_nucleosomes_of_its_window(tmp_path):
+    """hicstuff nucleosomes, after the three tracks, on the fragments of the
+    window; its positions track takes tinymapper's name for a CPM track."""
+    cmds = _dry_run_commands(tmp_path, "mnase", mnase_sizes="140,190")
+    results = tmp_path / "results"
+    tracks = results / "tracks" / "JS001"
+    stem = "JS001^mapped_W303^filtered^140-190^TSTRUN"
+    bam = results / "bam" / "genome" / "JS001" / f"{stem}.bam"
+    (call,) = [c for c in cmds if c.startswith("hicstuff nucleosomes ")]
+    assert call == (
+        f"hicstuff nucleosomes --bam {bam} --fragment-sizes 140,190 -o {tracks} -P {stem} --force"
+    )
+    (move,) = [c for c in cmds if c.startswith("mv ")]
+    assert move == (
+        f"mv {tracks / f'{stem}.nucleosome_positions.bw'} "
+        f"{tracks / f'{stem}.nucleosome_positions.CPM.bw'}"
+    )
+    last_track = max(i for i, c in enumerate(cmds) if c.startswith("bamCoverage "))
+    assert last_track < cmds.index(call) < cmds.index(move)
+
+
+def test_single_end_mnase_calls_no_nucleosomes(tmp_path):
+    cmds = _dry_run_commands(tmp_path, **_CONFIGS["mnase-se"])
+    assert not [c for c in cmds if c.startswith("hicstuff ")]
+
+
+# ------------------------------------------------------------------ #
+#  Micro-C (dry-run)                                                   #
+# ------------------------------------------------------------------ #
+
+
+def _log(tmp_path: Path) -> str:
+    (log,) = (tmp_path / "results" / "logs").glob("*.log")
+    return log.read_text()
+
+
+@pytest.mark.parametrize("kwargs", [{"mode": "microc"}, {"mode": "hic", "restriction": "MNase"}])
+def test_micro_c_runs_hicstuff_with_mnase_and_its_default_shift(tmp_path, kwargs):
+    """hicstuff pipeline --enzyme mnase, with the default options but
+    --filter, which hicstuff refuses with mnase, and no shift: hicstuff's
+    default, 73 bp, is the shift of the map and of the tracks."""
+    cmds = _dry_run_commands(tmp_path, **kwargs)
+    (pipeline,) = [c for c in cmds if c.startswith("hicstuff pipeline ")]
+    assert f"--enzyme {kwargs.get('restriction', 'mnase')} " in pipeline
+    assert "--mapping 5spm --duplicates --plot --no-cleanup " in pipeline
+    assert "--filter" not in pipeline and "--nucleosome-shift" not in pipeline
+    (law,) = [c for c in cmds if c.startswith("hicstuff distancelaw ")]
+    assert law.endswith("JS001^TSTRUN.valid_idx_pcrfree.pairs.gz")
+    assert "hicstuff pipeline runs without --filter, which it refuses" in _log(tmp_path)
+
+
+def test_micro_c_with_filter_in_hicstuff_s_options_stops_before_it_starts(tmp_path):
+    with pytest.raises(AssertionError):
+        _dry_run_commands(tmp_path, "microc", hicstuff_opts="--mapping 5spm --filter -D")
+    log = _log(tmp_path)
+    assert "Pipeline failed: --hicstuff filters 3C events" in log
+    assert "[EXEC]" not in log
+
+
+def test_micro_c_needs_pairs(tmp_path):
+    """As Hi-C: without an R2, it stops before it starts."""
+    reads = tmp_path / "reads"
+    reads.mkdir()
+    (reads / "JS001_R1.fq.gz").touch()
+    spec = JobSpec(
+        mode="microc",
+        sample=str(reads / "JS001"),
+        genome=str(_make_genome_dir(tmp_path)),
+        output=tmp_path / "results",
+        dry_run=True,
+    )
+    with patch("shutil.which", return_value="/usr/bin/fake"):
+        assert TinyMapperRunner(spec).run() == 1
+    assert "MicroC mode requires paired-end reads" in _log(tmp_path)
+
+
+def test_hic_keeps_its_filter(tmp_path):
+    """A Hi-C library, digested with restriction enzymes, is filtered."""
+    (pipeline,) = [
+        c for c in _dry_run_commands(tmp_path, "hic") if c.startswith("hicstuff pipeline ")
+    ]
+    assert "--enzyme HpaII,HinfI " in pipeline
+    assert "--mapping 5spm --duplicates --filter --plot --no-cleanup " in pipeline

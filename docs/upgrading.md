@@ -3,6 +3,29 @@
 What to change when you upgrade, by release. The [changelog](changelog.md)
 lists every change.
 
+## Unreleased
+
+### hicstuff 4.3.0, for MNase-seq and Micro-C
+
+A paired-end MNase-seq run calls its nucleosomes with `hicstuff nucleosomes`,
+and a Micro-C run (`-m MicroC`, or `-m HiC --restriction mnase`) has hicstuff
+shift its map and write its nucleosomes: both need hicstuff 4.3.0 or newer,
+and stop before they start with an older one. Make the conda environment
+again from the new lock ([Installation](installation.md)).
+
+### The MNase-seq window includes its bounds
+
+`--MNaseSizes 130,200` keeps the fragments from 130 to 200 bp, both included,
+where it kept 131 to 199: the size-filtered BAM, its three tracks and the
+report's `in_window_pct` gain the fragments of 130 and 200 bp. Give
+`--MNaseSizes 131,199` to keep the fragments as before.
+
+### A Micro-C run with your own `--hicstuff`
+
+hicstuff refuses `--filter` with `--enzyme mnase`: drop `--filter` (or `-f`)
+from a `--hicstuff` of yours for a Micro-C run, which otherwise stops before
+it starts. The default `--hicstuff` leaves it out by itself.
+
 ## To 0.15.0
 
 ### Hi-C maps with bwa, by default

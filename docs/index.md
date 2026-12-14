@@ -10,7 +10,7 @@ hide:
 
 <h1 class="cx-masthead"><img src="assets/mark.svg" alt="" width="64" height="64"><span>tinymapper</span></h1>
 
-<p class="cx-tagline">Map and process ChIP-seq, RNA-seq, ATAC-seq, MNase-seq, Hi-C and shotgun reads.</p>
+<p class="cx-tagline">Map and process ChIP-seq, RNA-seq, ATAC-seq, MNase-seq, Hi-C, Micro-C and shotgun reads.</p>
 
 <div class="cx-install" markdown>
 

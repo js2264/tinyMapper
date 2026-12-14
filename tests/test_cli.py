@@ -62,7 +62,7 @@ def test_invalid_mode(runner):
 
 
 def test_valid_modes(runner):
-    """All six modes should be accepted (pipeline will fail later on missing files)."""
+    """All seven modes should be accepted (pipeline will fail later on missing files)."""
     for mode in [
         "chip",
         "rna",
@@ -75,6 +75,8 @@ def test_valid_modes(runner):
         "ATAC",
         "MNase",
         "HiC",
+        "microc",
+        "MicroC",
     ]:
         result = runner.invoke(
             cli,
