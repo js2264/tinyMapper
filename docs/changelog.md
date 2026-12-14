@@ -13,6 +13,7 @@ came without notes: their sections are summed up from the history.
   needs, 4.3.0 or newer,** as do Micro-C runs: the conda environment asks for
   `hicstuff>=4.3.0`. With an older hicstuff, or none, such a run stops before
   it starts, and says why ([Upgrading](upgrading.md)).
+  ([#12](https://github.com/js2264/tinyMapper/pull/12))
 
 ### Added
 
@@ -23,16 +24,19 @@ came without notes: their sections are summed up from the history.
   mate, its own default, which tinymapper does not pass; `--hicstuff '…
   --nucleosome-shift auto'` measures the shift on the library instead.
   `--restriction` takes `mnase` alone with it ([Micro-C](guides/microc.md)).
+  ([#12](https://github.com/js2264/tinyMapper/pull/12))
 - **The nucleosomes of an MNase-seq run,** called by `hicstuff nucleosomes`
   on the fragments of `--MNaseSizes`, after the three tracks:
   `tracks/<sample>/…^filtered^<min>-<max>^<hash>.nucleosomes.bed`, BED6+4,
   3 bp at each dyad, with its scores, and `….nucleosome_positions.CPM.bw`,
   each fragment's centre spread over 40 bp
   ([Nucleosomes](formats.md#nucleosomes)).
+  ([#12](https://github.com/js2264/tinyMapper/pull/12))
 - **The nucleosomes of a Micro-C run** (`-m MicroC`, or `-m HiC --restriction
   mnase`), which hicstuff writes, go to `tracks/<sample>/`:
   `…^<hash>.nucleosomes.bed`, `.nucleosome_positions.CPM.bw` and
   `.nucleosome_coverage.CPM.bw`.
+  ([#12](https://github.com/js2264/tinyMapper/pull/12))
 
 ### Changed
 
@@ -41,12 +45,14 @@ came without notes: their sections are summed up from the history.
   `bamCoverage --MNase` and `hicstuff nucleosomes` keep them: from 130 to
   200 bp by default, where 131 to 199 were. The tracks of a run gain the
   fragments of these two sizes.
+  ([#12](https://github.com/js2264/tinyMapper/pull/12))
 - **A Hi-C run with a restriction that cuts at no site** (`mnase`, `dnase`, in
   any case, or a chunk size) runs hicstuff without `--filter` when
   `--hicstuff` is the default, and says so in its log: hicstuff 4.3.0 refuses
   to filter the uncuts and loops of restriction fragments that such a
   restriction does not make. A `--hicstuff` of yours that gives `--filter`
   (or `-f`) with one stops the run before it starts, with hicstuff's reason.
+  ([#12](https://github.com/js2264/tinyMapper/pull/12))
 
 ### Fixed
 
@@ -57,14 +63,17 @@ came without notes: their sections are summed up from the history.
   position, a template length of ±40, without bases nor tags. Each record
   kept its own alignment, moved by half the fragment less 40 from its own
   position, which put the reverse mates beyond their fragment.
+  ([#12](https://github.com/js2264/tinyMapper/pull/12))
 - **A Hi-C run given `-D`, hicstuff's short `--duplicates`, in `--hicstuff`**
   finds its pairs without duplicates, for the distance law and the outputs;
   `-d`, hicstuff's `--distance-law`, was taken for `--duplicates`. The options
   are read word by word.
+  ([#12](https://github.com/js2264/tinyMapper/pull/12))
 - **The documentation says what `.nuccov.CPM.bw` holds:** for each read, a
   window of the read's length centred on its fragment's centre, as deepTools'
   `--centerReads` counts it, 50 bp for reads of 50 bp and 150 for reads of
   150.
+  ([#12](https://github.com/js2264/tinyMapper/pull/12))
 
 ## [0.15.1] - 2026-12-06
 
