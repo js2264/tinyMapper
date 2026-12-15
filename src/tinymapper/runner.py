@@ -50,6 +50,7 @@ _WRITTEN = {
     TinyMapperMode.atac: "BAM files, tracks, peaks and report written",
     TinyMapperMode.mnase: "BAM files, tracks and report written",
     TinyMapperMode.hic: "contact maps, pairs, track and reports written",
+    TinyMapperMode.microc: "contact maps, pairs, tracks, nucleosomes and reports written",
     TinyMapperMode.shotgun: "BAM files, track and report written",
 }
 
@@ -157,9 +158,10 @@ class TinyMapperRunner:
 
             paired = sample_r2 is not None
             if not paired:
-                if spec.mode == TinyMapperMode.hic:
+                if spec.is_hic:
                     raise RuntimeError(
-                        "HiC mode requires paired-end reads (R2 not found for sample prefix)."
+                        f"{spec.mode.value} mode requires paired-end reads "
+                        "(R2 not found for sample prefix)."
                     )
                 if spec.do_calibration:
                     raise RuntimeError(
@@ -198,6 +200,7 @@ class TinyMapperRunner:
                 TinyMapperMode.atac: atac.run,
                 TinyMapperMode.mnase: mnase.run,
                 TinyMapperMode.hic: hic.run,
+                TinyMapperMode.microc: hic.run,
                 TinyMapperMode.shotgun: shotgun.run,
             }
             _MODE_MAP[spec.mode](
@@ -297,7 +300,7 @@ class TinyMapperRunner:
         spec = self.spec
         if spec.mode == TinyMapperMode.rna:
             required = ["STAR", "samtools", "bamCoverage"]
-        elif spec.mode == TinyMapperMode.hic:
+        elif spec.is_hic:
             required = ["hicstuff", "samtools", "bedtools", "bedGraphToBigWig"]
         elif spec.mode == TinyMapperMode.shotgun:
             required = ["bwa-mem2", "samtools", "bamCoverage"]
@@ -314,7 +317,7 @@ class TinyMapperRunner:
             raise RuntimeError(
                 "macs3 not found in PATH. Install it via: micromamba install -c bioconda macs3"
             )
-        if spec.mode == TinyMapperMode.hic:
+        if spec.is_hic:
             from tinymapper.modes.hic import check_hicstuff
 
             check_hicstuff(spec)
@@ -337,7 +340,7 @@ class TinyMapperRunner:
                     f"Build it with: STAR --runMode genomeGenerate "
                     f"--genomeFastaFiles {genome_fa} --genomeDir {star_dir}"
                 )
-        elif spec.mode == TinyMapperMode.hic:
+        elif spec.is_hic:
             from tinymapper.modes.hic import BOWTIE2_INDEX, hicstuff_aligner
 
             # hicstuff aligns with bowtie2 unless its options say otherwise
@@ -479,7 +482,7 @@ class TinyMapperRunner:
 
     def _cleanup_on_failure(self) -> None:
         """Remove any files matching this run's hash on failure (skipped with -k)."""
-        if self.spec.mode == TinyMapperMode.hic:
+        if self.spec.is_hic:
             from tinymapper.modes.hic import remove_hicstuff_tmp
 
             remove_hicstuff_tmp(self.spec, self.paths)

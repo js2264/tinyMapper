@@ -1,7 +1,7 @@
 [project]
 site_name = "tinymapper"
 site_url = "https://js2264.github.io/tinyMapper/"
-site_description = "Map and process ChIP-seq, RNA-seq, ATAC-seq, MNase-seq, Hi-C and shotgun reads."
+site_description = "Map and process ChIP-seq, RNA-seq, ATAC-seq, MNase-seq, Hi-C, Micro-C and shotgun reads."
 site_author = "Jacques Serizay"
 copyright = "&copy; Jacques Serizay"
 repo_url = "https://github.com/js2264/tinyMapper"
@@ -29,6 +29,7 @@ nav = [
     { "ATAC-seq" = "guides/atac.md" },
     { "MNase-seq" = "guides/mnase.md" },
     { "Hi-C" = "guides/hic.md" },
+    { "Micro-C" = "guides/microc.md" },
     { "Shotgun" = "guides/shotgun.md" },
     { "On a Slurm cluster" = "guides/slurm.md" },
     { "Many samples in one table" = "guides/multiqc.md" }

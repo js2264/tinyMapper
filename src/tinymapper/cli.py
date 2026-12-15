@@ -22,7 +22,7 @@ import rich_click as click
 
 from tinymapper import __version__
 from tinymapper._logging import DATE_FORMAT, LOG_FORMAT
-from tinymapper.models import JobSpec, TinyMapperMode
+from tinymapper.models import HICSTUFF_OPTS, RESTRICTION, JobSpec, TinyMapperMode
 from tinymapper.runner import TinyMapperRunner
 
 # Use a concise help style matching tinyMapper.sh output
@@ -50,7 +50,7 @@ click.rich_click.OPTION_GROUPS = {
             ],
         },
         {
-            "name": "HiC",
+            "name": "HiC and MicroC",
             "options": [
                 "--hicstuff",
                 "--restriction",
@@ -97,7 +97,7 @@ click.rich_click.OPTION_GROUPS = {
         [m.value for m in TinyMapperMode],
         case_sensitive=False,
     ),
-    help="Mapping mode (ChIP, MNase, ATAC, RNA, HiC, shotgun).",
+    help="Mapping mode (ChIP, MNase, ATAC, RNA, HiC, MicroC, shotgun).",
 )
 @click.option(
     "-s",
@@ -199,20 +199,22 @@ click.rich_click.OPTION_GROUPS = {
     "-hic",
     "--hicstuff",
     "hicstuff_opts",
-    default="--mapping 5spm --duplicates --filter --plot --no-cleanup",
+    default=HICSTUFF_OPTS,
     show_default=True,
     help=(
         "Extra arguments passed to hicstuff pipeline.  The default maps with "
         "bwa mem -5SPM (hicstuff 4.1.0 or newer); '--mapping iterative' maps "
-        "with bowtie2, as tinymapper did before 0.15.0."
+        "with bowtie2, as tinymapper did before 0.15.0.  With MicroC, or a "
+        "restriction that cuts at no site (mnase, dnase, a chunk size), the "
+        "default leaves out --filter, which hicstuff refuses with them."
     ),
 )
 @click.option(
     "-re",
     "--restriction",
-    default="HpaII,HinfI",
+    default=RESTRICTION,
     show_default=True,
-    help="Restriction enzyme(s) for HiC (e.g. DpnII,HinfI).",
+    help="Restriction enzyme(s) for HiC (e.g. DpnII,HinfI); MicroC takes mnase alone.",
 )
 @click.option(
     "-b",
@@ -298,8 +300,9 @@ def cli(
       ChIP    — ChIP-seq (bwa-mem2 → samtools → bamCoverage → macs3)
       RNA     — RNA-seq  (STAR → samtools → bamCoverage × 3)
       ATAC    — ATAC-seq (bwa-mem2 → samtools → bamCoverage → macs3)
-      MNase   — MNase-seq (bwa-mem2 → samtools → size filter → 3 tracks)
+      MNase   — MNase-seq (bwa-mem2 → samtools → size filter → 3 tracks → nucleosomes)
       HiC     — Hi-C     (hicstuff pipeline → cooler → mcool)
+      MicroC  — Micro-C  (hicstuff pipeline -e mnase → mcool, nucleosome tracks)
       shotgun — Shotgun  (bwa-mem2 paired-end → samtools → bamCoverage)
 
     \b
@@ -307,6 +310,7 @@ def cli(
       tinymapper -m ChIP -s ~/HB44 -g ~/genomes/R64-1-1/R64-1-1 -o ~/results
       tinymapper -m RNA  -s ~/AB4  -g ~/genomes/W303/W303 -o ~/results
       tinymapper -m HiC  -s ~/CH266 -g ~/genomes/W303/W303 --binning 1000
+      tinymapper -m MicroC -s ~/MP275 -g ~/genomes/W303/W303 --binning 100
     """
     logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, datefmt=DATE_FORMAT)
 

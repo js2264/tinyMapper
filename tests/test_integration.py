@@ -107,12 +107,11 @@ def _deps_available() -> bool:
         if stripped == "dependencies:":
             in_deps = True
             continue
-        if in_deps:
-            if stripped.startswith("- pip:"):
-                break  # skip pip sub-section
-            if stripped.startswith("- ") and not stripped.startswith("- pip"):
-                pkg = re.split(r"[>=<!\s]", stripped[2:])[0].lower()
-                declared.append(pkg)
+        # The pip sub-section's packages too: hicstuff is one, until bioconda
+        # has its 4.3.0
+        if in_deps and stripped.startswith("- ") and not stripped.startswith("- pip"):
+            pkg = re.split(r"[>=<!\s]", stripped[2:])[0].lower()
+            declared.append(pkg)
     # Check executables
     for pkg in declared:
         bins = _CONDA_TO_BINS.get(pkg)
@@ -232,6 +231,14 @@ def _genome(name: str) -> str:
     return str(TESTS_DIR / name)
 
 
+def _records(bam: Path) -> list[list[str]]:
+    """The records of a BAM file, as samtools view writes them, split."""
+    result = subprocess.run(
+        _in_env(["samtools", "view", str(bam)]), capture_output=True, text=True, check=True
+    )
+    return [line.split("\t") for line in result.stdout.splitlines()]
+
+
 def _blacklist(name: str) -> str:
     return str(TESTS_DIR / name)
 
@@ -345,10 +352,36 @@ def test_mnase():
         TESTS_RESULTS_DIR / "mnase",
     )
     assert result.returncode == 0, "MNase failed"
-    fragments = _check_run(TESTS_RESULTS_DIR / "mnase", "testMNase", "MNase")["fragments"]
+    output = TESTS_RESULTS_DIR / "mnase"
+    fragments = _check_run(output, "testMNase", "MNase")["fragments"]
     assert int(fragments["pairs"]) > 0
     assert (fragments["window_min_bp"], fragments["window_max_bp"]) == ("70", "250")
     assert 0 < float(fragments["in_window_pct"]) <= 100
+    # The window, both included, and the central 40 bp of each fragment, its
+    # two mates at the same position, checked by hand on a pair
+    bams = output / "bam" / "genome" / "testMNase"
+    (window,) = bams.glob("*^filtered^70-250^*.bam")
+    (central,) = bams.glob("*^filtered^40bp^*.bam")
+    kept = _records(window)
+    assert all(70 <= abs(int(record[8])) <= 250 for record in kept)
+    forward = next(record for record in kept if int(record[8]) > 0)
+    start, size = int(forward[3]), int(forward[8])
+    records = _records(central)
+    assert all(len(record) == 11 for record in records)
+    pair = [record for record in records if record[0] == forward[0]]
+    assert len(pair) == 2
+    for record in pair:
+        assert int(record[3]) == int(record[7]) == start + (size - 40) // 2
+        assert (record[5], abs(int(record[8])), record[9]) == ("40M", 40, "*")
+    # The nucleosomes, which hicstuff nucleosomes calls
+    tracks = output / "tracks" / "testMNase"
+    (calls,) = tracks.glob("*^filtered^70-250^*.nucleosomes.bed")
+    lines = calls.read_text().splitlines()
+    assert lines[0].startswith("#chrom\tstart\tend\tname\tscore")
+    assert lines[1] == "#fragment_sizes_bp=70,250"
+    assert len(lines) > 2
+    assert len(list(tracks.glob("*^filtered^70-250^*.nucleosome_positions.CPM.bw"))) == 1
+    assert not list(tracks.glob("*.nucleosome_positions.bw"))
 
 
 @requires_env
@@ -438,6 +471,48 @@ def test_hic():
     (tmp,) = (output / "tmp").glob("testHiC^*")
     assert list(tmp.glob("*.pairs"))
     assert not [path for path in tmp.iterdir() if path.is_dir()]
+
+
+@requires_env
+def test_microc():
+    """A Micro-C run: hicstuff pipeline with --enzyme mnase, without
+    --filter, its map shifted by hicstuff's default, 73 bp, and the tracks and
+    calls of its nucleosomes in tracks/<sample>/."""
+    output = TESTS_RESULTS_DIR / "microc"
+    result = _run(
+        [
+            "-m",
+            "MicroC",
+            "-s",
+            _sample("testHiC"),
+            "-g",
+            _genome("R64-1-1/R64-1-1"),
+            "--binning",
+            "2000",
+        ],
+        output,
+    )
+    assert result.returncode == 0, "MicroC failed"
+    sections = _check_run(output, "testHiC", "MicroC")
+    assert sections["run"]["restriction"] == "mnase"
+    (hicstuff_log,) = output.glob("testHiC^*.hicstuff_*.log")
+    log = hicstuff_log.read_text()
+    assert "## enzyme: mnase" in log and "--filter" not in log.splitlines()[2]
+    assert "Nucleosome shift: 73 bp (default for -e mnase -m 5spm)." in log
+    tracks = output / "tracks" / "testHiC"
+    (calls,) = tracks.glob("testHiC^mapped_R64-1-1^*.nucleosomes.bed")
+    assert calls.read_text().splitlines()[1] == "#nucleosome_shift_bp=73"
+    assert len(list(tracks.glob("*.nucleosome_positions.CPM.bw"))) == 1
+    assert len(list(tracks.glob("*.nucleosome_coverage.CPM.bw"))) == 1
+    assert list((output / "pairs" / "testHiC").glob("*.valid_idx_pcrfree.pairs.gz"))
+    # The contact map, and its three orientation maps, at its resolutions
+    matrices = output / "matrices" / "testHiC"
+    for name in ("", ".same_strand", ".inward", ".outward"):
+        assert len(list(matrices.glob(f"testHiC^mapped_R64-1-1^*{name}.mcool"))) == (
+            4 if name == "" else 1
+        )
+    assert not list(output.glob("testHiC^*.nucleosome*"))
+    assert not list(output.glob("testHiC^*.mcool"))
 
 
 @requires_env
@@ -583,7 +658,13 @@ def test_hic_balance():
     assert result.returncode == 0, "HiC (--balance) failed"
     (hicstuff_log,) = output.glob("testHiC^*.hicstuff_*.log")
     assert "--balancing-args" in read_header(hicstuff_log)["cmd"]
-    (mcool,) = (output / "matrices" / "testHiC").glob("*.mcool")
+    # The contact map, not its orientation maps (hicstuff 4.3.0 or newer),
+    # which are not balanced
+    (mcool,) = [
+        path
+        for path in (output / "matrices" / "testHiC").glob("*.mcool")
+        if not path.name.endswith((".same_strand.mcool", ".inward.mcool", ".outward.mcool"))
+    ]
     weights = subprocess.run(
         _in_env(["python", "-c", _WEIGHTS, str(mcool)]),
         capture_output=True,

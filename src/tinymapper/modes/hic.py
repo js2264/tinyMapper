@@ -1,4 +1,4 @@
-"""Hi-C mode: delegates to ``hicstuff pipeline``, then generates tracks.
+"""Hi-C mode, and Micro-C: delegates to ``hicstuff pipeline``, then generates tracks.
 
 Pipeline:
   1. Copy genome FASTA + its aligner's index to tmp/ (hicstuff needs them co-located)
@@ -15,6 +15,14 @@ mode 5spm, the default, aligns with bwa (``bwa mem -5SPM``). Its temporary
 files go to a directory of the run's own, ``tmp/<sample>^<hash>/``, which the
 run removes at its end (unless --keepIntermediate): with 5spm, it holds the
 bwa index that hicstuff builds for a genome without one.
+
+A Micro-C library (mode MicroC, or HiC with ``--restriction mnase``) is
+digested with MNase: hicstuff runs with ``--enzyme mnase``, and the default
+``--hicstuff`` without ``--filter``, which hicstuff refuses with a restriction
+that cuts at no site. hicstuff 4.3.0 and newer shift its map to the dyads of
+its nucleosomes, 73 bp by default, and write the tracks and calls of its
+nucleosomes, which the run moves to ``tracks/<sample>/``. tinymapper passes no
+shift: hicstuff's default is the shift of the map and of the tracks.
 """
 
 from __future__ import annotations
@@ -28,7 +36,13 @@ from pathlib import Path
 
 from tinymapper._paths import RunPaths
 from tinymapper._shell import run_cmd
-from tinymapper.models import JobSpec
+from tinymapper.models import (
+    HICSTUFF_OPTS,
+    HICSTUFF_OPTS_NO_SITES,
+    MICROC_ENZYME,
+    JobSpec,
+    cuts_at_no_site,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +54,27 @@ REPORT_FILES = ("report.txt", "report.html", "report_mqc.yaml")
 #: The first hicstuff that maps in mode 5spm (bwa mem -5SPM), tinymapper's
 #: default, and writes its report under another prefix (hicstuff report).
 HICSTUFF_5SPM = (4, 1, 0)
+#: The first hicstuff that shifts a Micro-C map by 73 bp by default, and
+#: writes the tracks and calls of its nucleosomes (hicstuff nucleosomes): the
+#: command tells it, which a hicstuff installed from its default branch has
+#: before its version says so.
+HICSTUFF_NUCLEOSOMES = (4, 3, 0)
+#: The nucleosome files hicstuff pipeline writes for a Micro-C run, after its
+#: prefix, and the RunPaths they go to.
+NUCLEOSOME_FILES = {
+    "nucleosomes.bed": "sample_nucleosome_calls",
+    "nucleosome_positions.bw": "sample_nucleosome_positions_track",
+    "nucleosome_coverage.bw": "sample_nucleosome_coverage_track",
+}
+#: The orientation maps hicstuff pipeline writes beside the contact map
+#: (hicstuff 4.3.0 or newer), after its prefix: the pairs of each orientation,
+#: same strand (++ and --), inward (+-) and outward (-+), unbalanced.
+ORIENTATION_MAPS = ("same_strand", "inward", "outward")
+#: hicstuff's reason to refuse --filter with a restriction that cuts at no site.
+FILTER_NEEDS_SITES = (
+    "Filtering 3C events (-f) needs restriction enzymes: MNase, DNase and chunk sizes cut at "
+    "no site."
+)
 
 
 def _option(tokens: list[str], *names: str) -> str | None:
@@ -52,6 +87,33 @@ def _option(tokens: list[str], *names: str) -> str | None:
             elif name.startswith("--") and token.startswith(f"{name}="):
                 value = token.split("=", 1)[1]
     return value
+
+
+def _filters(hicstuff_opts: str) -> bool:
+    """Whether hicstuff pipeline's options filter 3C events: --filter, -f."""
+    return any(token in ("--filter", "-f") for token in shlex.split(hicstuff_opts))
+
+
+def hicstuff_options(spec: JobSpec) -> str:
+    """The options of ``hicstuff pipeline`` for a run: --hicstuff's, but the
+    default without --filter for a restriction that cuts at no site (mnase,
+    dnase or a chunk size, as a Micro-C run's), which hicstuff refuses (see
+    check_hicstuff), as JobSpec makes it."""
+    if spec.hicstuff_opts == HICSTUFF_OPTS and cuts_at_no_site(spec.restriction):
+        return HICSTUFF_OPTS_NO_SITES
+    return spec.hicstuff_opts
+
+
+def hicstuff_pairs(hicstuff_opts: str) -> str:
+    """The final pairs of ``hicstuff pipeline`` with these options:
+    valid_idx_pcrfree after --duplicates (-D), else valid_idx_filtered after
+    --filter (-f), else valid_idx. hicstuff's -d is --distance-law."""
+    tokens = shlex.split(hicstuff_opts)
+    if "--duplicates" in tokens or "-D" in tokens:
+        return "valid_idx_pcrfree"
+    if "--filter" in tokens or "-f" in tokens:
+        return "valid_idx_filtered"
+    return "valid_idx"
 
 
 def hicstuff_mapping(hicstuff_opts: str) -> str:
@@ -98,10 +160,53 @@ def hicstuff_version() -> tuple[int, ...] | None:
     return tuple(int(part) for part in found.groups()) if found else None
 
 
+def hicstuff_nucleosomes() -> bool | None:
+    """Whether the hicstuff on the PATH has the command nucleosomes, and
+    with it the nucleosome shift and tracks of Micro-C runs (hicstuff 4.3.0 and
+    newer); None if no hicstuff answers."""
+    try:
+        result = subprocess.run(
+            ["hicstuff", "nucleosomes", "--help"], capture_output=True, text=True, timeout=300
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.returncode == 0
+
+
+def _no_nucleosomes(what: str) -> str:
+    """Why a hicstuff without the command nucleosomes cannot do what."""
+    version = hicstuff_version()
+    found = ".".join(str(part) for part in version) if version else "on the PATH"
+    needed = ".".join(str(part) for part in HICSTUFF_NUCLEOSOMES)
+    return (
+        f"hicstuff {found} cannot {what}: it has no command nucleosomes, which hicstuff "
+        f"{needed} added. Upgrade hicstuff."
+    )
+
+
 def check_hicstuff(spec: JobSpec) -> None:
-    """Refuse to map in mode 5spm, the default, with a hicstuff that cannot:
-    one older than 4.1.0. A dry run, which runs no hicstuff, is not checked."""
-    if spec.dry_run or hicstuff_mapping(spec.hicstuff_opts) != "5spm":
+    """Refuse, before the run starts, what hicstuff pipeline would refuse or
+    cannot do: --filter given in --hicstuff with a restriction that cuts at no
+    site (mnase, dnase or a chunk size); a Micro-C run (mnase) with a hicstuff
+    older than 4.3.0, which neither shifts its map by default nor writes its
+    nucleosomes (it has no command nucleosomes); mapping mode 5spm, the
+    default, with one older than 4.1.0. A dry run, which runs no hicstuff, has
+    its hicstuff not checked."""
+    if cuts_at_no_site(spec.restriction) and _filters(hicstuff_options(spec)):
+        raise RuntimeError(
+            f"--hicstuff filters 3C events (--filter, -f), which hicstuff refuses with "
+            f"--restriction {spec.restriction}: {FILTER_NEEDS_SITES} Leave out --filter."
+        )
+    if spec.dry_run:
+        return
+    if spec.restriction.strip().lower() == MICROC_ENZYME and hicstuff_nucleosomes() is False:
+        raise RuntimeError(
+            _no_nucleosomes(
+                "map a Micro-C library as tinymapper does, its map shifted to the dyads of "
+                "its nucleosomes and their tracks and calls written"
+            )
+        )
+    if hicstuff_mapping(spec.hicstuff_opts) != "5spm":
         return
     version = hicstuff_version()
     if version is None or version >= HICSTUFF_5SPM:
@@ -112,6 +217,21 @@ def check_hicstuff(spec: JobSpec) -> None:
         "0.15.0: it needs hicstuff 4.1.0 or newer. Upgrade hicstuff, or map with bowtie2 "
         "as before: --hicstuff '--mapping iterative --duplicates --filter --plot --no-cleanup'"
     )
+
+
+def require_nucleosomes(spec: JobSpec, what: str) -> None:
+    """Refuse to run without hicstuff on the PATH, or with one without the
+    command nucleosomes, older than 4.3.0, which cannot do what (a dry run is
+    not checked)."""
+    if spec.dry_run:
+        return
+    if not shutil.which("hicstuff"):
+        raise RuntimeError(
+            f"hicstuff not found in PATH, which is needed to {what}. "
+            "Install it via: micromamba install -c bioconda hicstuff"
+        )
+    if hicstuff_nucleosomes() is False:
+        raise RuntimeError(_no_nucleosomes(what))
 
 
 def bwa_index_prefix(genome: str) -> Path | None:
@@ -133,6 +253,12 @@ def run(
     log_file: Path,
 ) -> None:
     """Execute the HiC pipeline via hicstuff."""
+    if cuts_at_no_site(spec.restriction) and hicstuff_options(spec) == HICSTUFF_OPTS_NO_SITES:
+        logger.info(
+            "hicstuff pipeline runs without --filter, which it refuses with --enzyme %s: %s",
+            spec.restriction,
+            hicstuff_options(spec),
+        )
     _setup_tmp_genome(spec, paths, log_file)
     _run_hicstuff(spec, paths, sample_r1, sample_r2, log_file)
     _distance_law(spec, paths, log_file)
@@ -199,7 +325,7 @@ def _run_hicstuff(
         f"--outdir {spec.output} "
         f"--prefix {prefix} "
         f"--tmpdir {paths.hicstuff_tmp_dir} "
-        f"{spec.hicstuff_opts} "
+        f"{hicstuff_options(spec)} "
         f"{hicstuff_balancing(spec.hicstuff_opts, spec.balance_opts)}"
         f"--force "
         f"--no-cleanup "
@@ -215,15 +341,8 @@ def _distance_law(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
     """Generate distance-law (P(s)) plot + TSV."""
     logger.info("Generating distance law file")
     prefix = f"{spec.sample_base}^{spec.hash}"
-    opts = spec.hicstuff_opts
-
-    # Determine which pairs file hicstuff produced
-    if "--duplicates" in opts or " -d" in opts:
-        pairs = spec.output / f"{prefix}.valid_idx_pcrfree.pairs.gz"
-    elif "--filter" in opts or " -f" in opts:
-        pairs = spec.output / f"{prefix}.valid_idx_filtered.pairs.gz"
-    else:
-        pairs = spec.output / f"{prefix}.valid_idx.pairs.gz"
+    # The pairs hicstuff produced
+    pairs = spec.output / f"{prefix}.{hicstuff_pairs(hicstuff_options(spec))}.pairs.gz"
 
     ps_pdf = spec.output / f"{prefix}.ps.pdf"
     ps_tsv = spec.output / f"{prefix}.ps.tsv"
@@ -376,7 +495,6 @@ def _hic_file(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
 def _move_outputs(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
     """Rename hicstuff output files to canonical tinyMapper paths."""
     prefix = f"{spec.sample_base}^{spec.hash}"
-    opts = spec.hicstuff_opts
     base_rez = spec.hic_base_rez
 
     def _mv(src: Path, dst: Path) -> None:
@@ -389,6 +507,14 @@ def _move_outputs(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
     _mv(spec.output / f"{prefix}_{base_rez}.cool", paths.sample_cool)
     _mv(spec.output / f"{prefix}.cool", paths.sample_cool)
     _mv(spec.output / f"{prefix}.mcool", paths.sample_mcool)
+    # The orientation maps beside it (hicstuff 4.3.0 or newer), at the same
+    # resolutions
+    for name in ORIENTATION_MAPS:
+        for extension in (".mcool", ".cool"):
+            _mv(
+                spec.output / f"{prefix}.{name}{extension}",
+                paths.sample_orientation_map(name, extension),
+            )
 
     # forward + reverse BAMs
     tmp_prefix = paths.hicstuff_tmp_dir / prefix
@@ -396,21 +522,18 @@ def _move_outputs(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
     _mv(Path(f"{tmp_prefix}.rev.bam"), paths.sample_aligned_genome_rev)
 
     # pairs file (which variant hicstuff produced)
-    if "--duplicates" in opts or " -d" in opts:
-        _mv(
-            spec.output / f"{prefix}.valid_idx_pcrfree.pairs.gz",
-            Path(str(paths.sample_pairs_valid_idx_pcrfree) + ".gz"),
-        )
-    elif "--filter" in opts or " -f" in opts:
-        _mv(
-            spec.output / f"{prefix}.valid_idx_filtered.pairs.gz",
-            Path(str(paths.sample_pairs_valid_idx_filtered) + ".gz"),
-        )
-    else:
-        _mv(
-            spec.output / f"{prefix}.valid_idx.pairs.gz",
-            Path(str(paths.sample_pairs_valid_idx) + ".gz"),
-        )
+    kind = hicstuff_pairs(hicstuff_options(spec))
+    destination = {
+        "valid_idx_pcrfree": paths.sample_pairs_valid_idx_pcrfree,
+        "valid_idx_filtered": paths.sample_pairs_valid_idx_filtered,
+        "valid_idx": paths.sample_pairs_valid_idx,
+    }[kind]
+    _mv(spec.output / f"{prefix}.{kind}.pairs.gz", Path(f"{destination}.gz"))
+
+    # The nucleosomes' tracks and calls, which hicstuff writes for a Micro-C
+    # run (hicstuff 4.3.0 or newer): CPM tracks, named as tinymapper's are
+    for name, attribute in NUCLEOSOME_FILES.items():
+        _mv(spec.output / f"{prefix}.{name}", getattr(paths, attribute))
 
     # frags + plots
     _mv(spec.output / f"{prefix}.frags.tsv", paths.sample_pairs_frags)

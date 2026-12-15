@@ -14,13 +14,18 @@ from pydantic import BaseModel, field_validator, model_validator
 
 
 class TinyMapperMode(str, Enum):
-    """Supported mapping modes (matches tinyMapper.sh case-sensitive values)."""
+    """Supported mapping modes (matches tinyMapper.sh case-sensitive values).
+
+    MicroC is a Hi-C run of a Micro-C library, digested with MNase:
+    hicstuff pipeline with --enzyme mnase (see tinymapper.modes.hic).
+    """
 
     chip = "ChIP"
     rna = "RNA"
     atac = "ATAC"
     mnase = "MNase"
     hic = "HiC"
+    microc = "MicroC"
     shotgun = "shotgun"
 
 
@@ -30,8 +35,34 @@ _MODE_ALIASES: dict[str, str] = {
     "atac": "ATAC",
     "mnase": "MNase",
     "hic": "HiC",
+    "microc": "MicroC",
+    "micro-c": "MicroC",
     "shotgun": "shotgun",
 }
+
+#: The options of hicstuff pipeline by default (--hicstuff): its mapping mode
+#: 5spm (bwa mem -5SPM), the default since 0.15.0, which hicstuff 4.1.0 added,
+#: and which builds bwa's index when a genome has none.
+HICSTUFF_OPTS = "--mapping 5spm --duplicates --filter --plot --no-cleanup"
+#: The default of --hicstuff for a restriction that cuts at no site (mnase,
+#: dnase or a chunk size), as a Micro-C run's: without --filter, which hicstuff
+#: refuses with one, as it filters the uncuts and loops of restriction
+#: fragments.
+HICSTUFF_OPTS_NO_SITES = "--mapping 5spm --duplicates --plot --no-cleanup"
+#: The restriction enzymes by default (--restriction).
+RESTRICTION = "HpaII,HinfI"
+#: The nucleases hicstuff pipeline takes as --enzyme, in any case, which cut
+#: the genome at no site, as a chunk size does.
+NUCLEASES = ("mnase", "dnase")
+#: The enzyme of a Micro-C library (-m MicroC).
+MICROC_ENZYME = "mnase"
+
+
+def cuts_at_no_site(restriction: str) -> bool:
+    """Whether a --restriction cuts the genome at no site: mnase or dnase, in
+    any case, or a chunk size (digits), as hicstuff's pipeline tells it."""
+    name = restriction.strip()
+    return name.isdigit() or name.lower() in NUCLEASES
 
 
 def _generate_hash() -> str:
@@ -66,11 +97,10 @@ class JobSpec(BaseModel):
     keep_duplicates: bool = False  # --duplicates flag
     keep_intermediate: bool = False  # --keepIntermediate flag
 
-    # ---- HiC-specific ----
-    # hicstuff's 5spm mapping (bwa mem -5SPM), the default since 0.15.0:
-    # hicstuff 4.1.0 added it, and builds bwa's index when a genome has none.
-    hicstuff_opts: str = "--mapping 5spm --duplicates --filter --plot --no-cleanup"
-    restriction: str = "HpaII,HinfI"
+    # ---- HiC-specific (HiC and MicroC) ----
+    hicstuff_opts: str = HICSTUFF_OPTS
+    # mnase for MicroC, which takes no other
+    restriction: str = RESTRICTION
     binning: str = "500"
     # cooler balance's arguments, as hicstuff's --balancing-args: none by
     # default, cooler balance's defaults (unused before 0.15.0).
@@ -109,6 +139,29 @@ class JobSpec(BaseModel):
             raise ValueError("--calibration requires --input to also be provided")
         return self
 
+    @model_validator(mode="after")
+    def _hicstuff_defaults(self) -> JobSpec:
+        """A Micro-C library is digested with MNase: its restriction is mnase,
+        and --restriction, left to its default, becomes it. A Hi-C run whose
+        restriction cuts at no site, as a Micro-C run's, has --hicstuff's
+        default without --filter, which hicstuff refuses with it."""
+        if self.mode == TinyMapperMode.microc:
+            if self.restriction == RESTRICTION:
+                self.restriction = MICROC_ENZYME
+            elif self.restriction.strip().lower() != MICROC_ENZYME:
+                raise ValueError(
+                    f"-m MicroC maps a library digested with MNase (hicstuff pipeline --enzyme "
+                    f"mnase), not with --restriction {self.restriction}: leave out "
+                    f"--restriction, or map with -m HiC --restriction {self.restriction}"
+                )
+        if (
+            self.is_hic
+            and self.hicstuff_opts == HICSTUFF_OPTS
+            and cuts_at_no_site(self.restriction)
+        ):
+            self.hicstuff_opts = HICSTUFF_OPTS_NO_SITES
+        return self
+
     # ------------------------------------------------------------------ #
     #  Derived properties                                                  #
     # ------------------------------------------------------------------ #
@@ -140,6 +193,12 @@ class JobSpec(BaseModel):
     @property
     def do_peaks(self) -> bool:
         return self.mode in (TinyMapperMode.chip, TinyMapperMode.atac)
+
+    @property
+    def is_hic(self) -> bool:
+        """Whether hicstuff pipeline maps the run: Hi-C, and Micro-C, a Hi-C
+        library digested with MNase."""
+        return self.mode in (TinyMapperMode.hic, TinyMapperMode.microc)
 
     @property
     def remove_duplicates_flag(self) -> str:
@@ -213,7 +272,7 @@ class JobSpec(BaseModel):
             args.append("--duplicates")
         if self.keep_intermediate:
             args.append("--keepIntermediate")
-        if self.mode == TinyMapperMode.hic:
+        if self.is_hic:
             args += ["--hicstuff", self.hicstuff_opts]
             args += ["--restriction", self.restriction]
             args += ["--binning", self.binning]

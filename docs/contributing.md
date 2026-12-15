@@ -86,9 +86,14 @@ uv run conda-lock lock --micromamba -f env/tinymapper.yaml -p linux-64 --lockfil
 
 conda-lock (in the dev group) needs Python 3.11 or newer, and micromamba on
 the `PATH`; with `--check-input-hash`, it solves only if `env/tinymapper.yaml`
-changed. The environment solves on Python 3.10 today, with pairtools 1.0.2:
-pybwa 2.3.2, which hicstuff 4.1.0 maps with, and newer pairtools need
-different pysam versions.
+changed. It cannot move a package between conda and pip with `--update`:
+lock again in full.
+
+hicstuff comes from PyPI, in the `pip:` list, until bioconda has its 4.3.0:
+its dependencies are among the conda packages, so that pip installs hicstuff
+alone, with coreutils for GNU sort. Once bioconda has it, move hicstuff back
+to the conda packages and lock again. The environment solves on Python 3.13
+today.
 
 ## Documenting
 

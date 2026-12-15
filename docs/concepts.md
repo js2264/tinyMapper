@@ -32,8 +32,9 @@ A **mode** is a kind of library, with its programs and its outputs:
 | [ChIP-seq](guides/chip.md) | bwa-mem2 | tracks, peaks; with an input, the ratio to it; with a spike-in, a calibrated track |
 | [RNA-seq](guides/rna.md) | STAR | unstranded and stranded tracks |
 | [ATAC-seq](guides/atac.md) | bwa-mem2 | a track, peaks |
-| [MNase-seq](guides/mnase.md) | bwa-mem2 | tracks of the nucleosomes' coverage and positions |
+| [MNase-seq](guides/mnase.md) | bwa-mem2 | tracks of the nucleosomes' coverage and positions, the nucleosomes called |
 | [Hi-C](guides/hic.md) | hicstuff (bwa, or bowtie2) | contact maps, pairs, a track |
+| [Micro-C](guides/microc.md) | hicstuff (bwa) | contact maps at the dyads of the nucleosomes, pairs, tracks, the nucleosomes called |
 | [shotgun](guides/shotgun.md) | bwa-mem2 | a track |
 
 ## Filtering and duplicates { #filtering-and-duplicates }

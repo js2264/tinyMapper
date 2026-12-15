@@ -466,6 +466,50 @@ class RunPaths:
         )
 
     # ------------------------------------------------------------------ #
+    #  Nucleosomes (MNase, and HiC or MicroC on a Micro-C library)         #
+    # ------------------------------------------------------------------ #
+
+    @property
+    def _nucleosome_stem(self) -> str:
+        """What the nucleosomes' files are named after: an MNase-seq run's
+        fragments of the size window, or a Hi-C run's pairs."""
+        if self.mode == "MNase":
+            return (
+                f"{self.sample_base}^mapped_{self.genome}"
+                f"^filtered^{self.mnase_min}-{self.mnase_max}^{self.hash_}"
+            )
+        return f"{self.sample_base}^mapped_{self.genome}^{self.hash_}"
+
+    @property
+    def sample_nucleosome_calls(self) -> Path:
+        """The nucleosomes called (hicstuff nucleosomes), BED6+4."""
+        return (
+            self.outdir / "tracks" / self.sample_base / f"{self._nucleosome_stem}.nucleosomes.bed"
+        )
+
+    @property
+    def sample_nucleosome_positions_track(self) -> Path:
+        """Each nucleosome's dyad spread over 40 bp, in CPM (hicstuff's
+        .nucleosome_positions.bw)."""
+        return (
+            self.outdir
+            / "tracks"
+            / self.sample_base
+            / f"{self._nucleosome_stem}.nucleosome_positions.CPM.bw"
+        )
+
+    @property
+    def sample_nucleosome_coverage_track(self) -> Path:
+        """The DNA each nucleosome protects, in CPM (hicstuff's
+        .nucleosome_coverage.bw): a Micro-C run's alone."""
+        return (
+            self.outdir
+            / "tracks"
+            / self.sample_base
+            / f"{self._nucleosome_stem}.nucleosome_coverage.CPM.bw"
+        )
+
+    # ------------------------------------------------------------------ #
     #  HiC-specific                                                        #
     # ------------------------------------------------------------------ #
 
@@ -518,6 +562,17 @@ class RunPaths:
             / "matrices"
             / self.sample_base
             / f"{self.sample_base}^mapped_{self.genome}^{self.hash_}.mcool"
+        )
+
+    def sample_orientation_map(self, name: str, extension: str = ".mcool") -> Path:
+        """An orientation map of a Hi-C run, which hicstuff writes beside its
+        contact map: ``same_strand`` (++ and -- pairs), ``inward`` (+-) or
+        ``outward`` (-+), unbalanced."""
+        return (
+            self.outdir
+            / "matrices"
+            / self.sample_base
+            / f"{self.sample_base}^mapped_{self.genome}^{self.hash_}.{name}{extension}"
         )
 
     @property

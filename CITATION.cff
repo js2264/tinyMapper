@@ -5,7 +5,7 @@ cff-version: 1.2.0
 message: "If you use tinymapper, please cite it as below."
 type: software
 title: "tinymapper"
-abstract: "Map and process ChIP-seq, RNA-seq, ATAC-seq, MNase-seq, Hi-C and shotgun reads."
+abstract: "Map and process ChIP-seq, RNA-seq, ATAC-seq, MNase-seq, Hi-C, Micro-C and shotgun reads."
 version: "0.15.1"
 date-released: "2026-12-06"
 license: "GPL-3.0-or-later"

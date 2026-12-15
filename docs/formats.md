@@ -29,9 +29,9 @@ says which files it found, as a warning when they are not the first pair.
 | ChIP-seq | Yes, with or without an input. A spike-in calibration needs pairs. |
 | RNA-seq | Yes: the stranded tracks are made too. |
 | ATAC-seq | Yes: MACS3 calls the peaks with `--format BAM` instead of `BAMPE`. |
-| MNase-seq | Yes: a single CPM track, without the fragment-size window nor the nucleosome tracks. |
+| MNase-seq | Yes: a single CPM track, without the fragment-size window nor the nucleosome tracks and calls. |
 | shotgun | Yes. `--as-single-end` maps the R1 and R2 of a pair each as single-end reads. |
-| Hi-C | No: pairs only. |
+| Hi-C, Micro-C | No: pairs only. |
 
 Single-end runs, but RNA-seq's, need `--extend-reads`, the fragment length to
 which the tracks extend the reads.
@@ -56,9 +56,9 @@ of its sample:
 ├── bam/spikein/<sample>/         BAM files on the spike-in genome (ChIP-seq, --calibration)
 ├── tracks/<sample>/              bigWig tracks, CPM-normalised
 ├── peaks/<sample>/               MACS3's peaks (ChIP-seq, ATAC-seq)
-├── pairs/<sample>/               hicstuff's pairs and fragments (Hi-C)
-├── plots/<sample>/               hicstuff's plots, and the distance law (Hi-C)
-├── matrices/<sample>/            contact maps, and hicstuff's report (Hi-C)
+├── pairs/<sample>/               hicstuff's pairs and fragments (Hi-C, Micro-C)
+├── plots/<sample>/               hicstuff's plots, and the distance law (Hi-C, Micro-C)
+├── matrices/<sample>/            contact maps, and hicstuff's report (Hi-C, Micro-C)
 ├── stats/<sample>/               statistics, under the sample's name (below)
 ├── logs/                         the log of each run (below)
 └── tmp/                          temporary files, removed at the end of a run
@@ -90,8 +90,27 @@ The other modes add their own:
 | Mode | Files |
 |---|---|
 | RNA-seq | `<sample>^mapped_<genome>^<hash>.bam`, STAR's alignments, beside STAR's `.Log.out`, `.Log.progress.out` and `.SJ.out.tab`; the tracks `.unstranded.CPM.bw`, `.fwd.CPM.bw` and `.rev.CPM.bw`. |
-| MNase-seq | `…^filtered^<min>-<max>^<hash>.bam`, the fragments of `--MNaseSizes`, and `…^filtered^40bp^<hash>.bam`, their central 40 bp; three tracks of the fragments of `--MNaseSizes`: `.<min>-<max>.CPM.bw`, their coverage, `.nucpos.CPM.bw`, the nucleosomes' positions (`bamCoverage --MNase`), and `.nuccov.CPM.bw`, the fragments centred (`--centerReads`). |
-| Hi-C | `bam/genome/<sample>/…^<hash>.fwd.bam` and `.rev.bam`, the reads of each side; `pairs/<sample>/…^<hash>.valid_idx_pcrfree.pairs.gz`, the pairs without duplicates (`valid_idx_filtered` or `valid_idx` with other hicstuff options), and `.frags.tsv`; `matrices/<sample>/…^<hash>.cool` and `.mcool`, the contact map at `--binning` and at coarser resolutions; `plots/<sample>/…^<hash>.distance_law.pdf` and `.tsv`; a CPM coverage track. |
+| MNase-seq | `…^filtered^<min>-<max>^<hash>.bam`, the fragments of `--MNaseSizes`, both sizes included, and `…^filtered^40bp^<hash>.bam`, the central 40 bp of each fragment, for both its mates; three tracks of the fragments of `--MNaseSizes`: `.<min>-<max>.CPM.bw`, their coverage, `.nucpos.CPM.bw`, the 2 or 3 central bases of each fragment, averaged over 10 bp (`bamCoverage --MNase --smoothLength 10`), and `.nuccov.CPM.bw`, for each read a window of the read's length centred on its fragment's centre (`--centerReads`: 50 bp for reads of 50 bp, 150 for reads of 150); and the nucleosomes, called by `hicstuff nucleosomes` on the fragments of `--MNaseSizes`: `.nucleosomes.bed`, BED6+4, and `.nucleosome_positions.CPM.bw`, each fragment's centre spread over 40 bp ([Nucleosomes](#nucleosomes)). |
+| Hi-C | `bam/genome/<sample>/…^<hash>.fwd.bam` and `.rev.bam`, the reads of each side; `pairs/<sample>/…^<hash>.valid_idx_pcrfree.pairs.gz`, the pairs without duplicates (`valid_idx_filtered` or `valid_idx` with other hicstuff options), and `.frags.tsv`; `matrices/<sample>/…^<hash>.cool` and `.mcool`, the contact map at `--binning` and at coarser resolutions, and with hicstuff 4.3.0 or newer `….same_strand.mcool`, `….inward.mcool` and `….outward.mcool`, the maps of its `++` and `--`, `+-` and `-+` pairs, at the same resolutions, unbalanced, of the pairs before `--filter`; `plots/<sample>/…^<hash>.distance_law.pdf` and `.tsv`; a CPM coverage track. |
+| Micro-C | As Hi-C, and the nucleosomes that hicstuff writes, in `tracks/<sample>/`: `…^<hash>.nucleosomes.bed`, `.nucleosome_positions.CPM.bw` and `.nucleosome_coverage.CPM.bw` ([Nucleosomes](#nucleosomes)). |
+
+### Nucleosomes { #nucleosomes }
+
+The nucleosomes of an MNase-seq run (paired-end reads) and of a Micro-C run,
+which [hicstuff](https://koszullab.github.io/hicstuff/formats/#nucleosomes)
+calls, in `tracks/<sample>/`:
+
+| File | What it holds |
+|---|---|
+| `….nucleosomes.bed` | The nucleosomes called, BED6+4: a header line naming the columns (`#chrom start end name score strand signal prominence peak_to_flank fuzziness`), a second saying what the dyads are (`#fragment_sizes_bp=130,200` for MNase-seq, `#nucleosome_shift_bp=73` for Micro-C), then a line per nucleosome, in the order of the genome: 3 bp centred on its dyad, its name (`nuc1`, `nuc2`, …), its score (100 times its `peak_to_flank`, at most 1000), no strand, and four scores to filter on. |
+| `….nucleosome_positions.CPM.bw` | Each dyad spread over 40 bp, in counts per million dyads, at 1 bp. |
+| `….nucleosome_coverage.CPM.bw` | Micro-C alone: the 147 bp each nucleosome protects, about its dyad, in counts per million dyads, at 1 bp. An MNase-seq run's fragments are its `.<min>-<max>.CPM.bw`. |
+
+The dyad of an MNase-seq fragment is its centre, from the forward mate of its
+proper pair, of `--MNaseSizes`; that of a Micro-C mate, its 5' end moved 73 bp
+along its strand, as hicstuff shifts the run's map by default. To read the
+BED file in R, `read.table(f, comment.char = "#")`; each nucleosome's
+footprint is then `resize(x, 147, fix = "center")`.
 
 ### While a run goes on { #while-a-run-goes-on }
 
@@ -187,7 +206,7 @@ sections, by name, each its keys and their values.
 A section is there when the run has it: `[input]` and `[calibration]` for a
 ChIP-seq run with an input and a spike-in, `[peaks]` for ChIP-seq and ATAC-seq,
 `[fragments]` for ATAC-seq and MNase-seq, `[strands]` for RNA-seq, `[hicstuff]`
-for Hi-C.
+for Hi-C and Micro-C.
 
 | Section | Key | Unit | MultiQC column |
 |---|---|---|---|
@@ -200,7 +219,7 @@ for Hi-C.
 | `run` | `started` | when the run started, local time (ISO 8601) | |
 | `run` | `duration_s` | s | |
 | `run` | `hash` | the run's hash | |
-| `run` | `mode` | `ChIP`, `RNA`, `ATAC`, `MNase`, `HiC` or `shotgun` | |
+| `run` | `mode` | `ChIP`, `RNA`, `ATAC`, `MNase`, `HiC`, `MicroC` or `shotgun` | |
 | `run` | `sample`, `genome`, `input`, `calibration` | the path prefixes of the command line | |
 | `run` | `threads` | threads | |
 | `run` | `duplicates_kept` | `true` with `--duplicates` | |
@@ -208,7 +227,7 @@ for Hi-C.
 | `run` | `gsize` | bp (ChIP-seq, ATAC-seq) | |
 | `run` | `extend_reads` | bp | |
 | `run` | `mnase_sizes` | bp, the smallest and the largest (MNase-seq) | |
-| `run` | `hicstuff`, `restriction`, `binning` | hicstuff's options, the enzymes, bp (Hi-C) | |
+| `run` | `hicstuff`, `restriction`, `binning` | hicstuff's options, the enzymes, bp (Hi-C, Micro-C, whose restriction is `mnase`) | |
 | `run` | `as_single_end` | `true` or `false` (shotgun) | |
 | `commands` | `tinymapper` | the command line of the run | |
 | `reads` | `paired` | `true` for pairs | |
@@ -256,8 +275,8 @@ Where the numbers come from:
   alignments of the filtered BAM, without duplicates (`samtools view -c`), as
   the tracks count them; for the strands, as deepTools' `--filterRNAstrand`
   splits a dUTP library.
-- A Hi-C run's `[reads]` comes from hicstuff's report, a pair counting two
-  reads: `kept` is twice hicstuff's final pairs.
+- A Hi-C or Micro-C run's `[reads]` comes from hicstuff's report, a pair
+  counting two reads: `kept` is twice hicstuff's final pairs.
 
 ### `<sample>.report_mqc.yaml` { #report_mqcyaml }
 

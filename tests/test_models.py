@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from tinymapper.models import JobSpec, TinyMapperMode, _generate_hash
+from tinymapper.models import (
+    HICSTUFF_OPTS,
+    JobSpec,
+    TinyMapperMode,
+    _generate_hash,
+    cuts_at_no_site,
+)
 
 # ------------------------------------------------------------------ #
 #  _generate_hash                                                      #
@@ -42,6 +48,9 @@ def test_generate_hash_is_random():
         ("MNase", TinyMapperMode.mnase),
         ("hic", TinyMapperMode.hic),
         ("HiC", TinyMapperMode.hic),
+        ("microc", TinyMapperMode.microc),
+        ("MicroC", TinyMapperMode.microc),
+        ("Micro-C", TinyMapperMode.microc),
         ("shotgun", TinyMapperMode.shotgun),
     ],
 )
@@ -184,9 +193,45 @@ def test_hic_base_rez_multi():
     assert spec.hic_base_rez == "1000"
 
 
+@pytest.mark.parametrize(("mode", "hic"), [("hic", True), ("microc", True), ("mnase", False)])
+def test_hicstuff_maps_hic_and_microc(mode, hic):
+    assert JobSpec(mode=mode, sample="/reads/JS001", genome="/g/W303/W303").is_hic is hic
+
+
+@pytest.mark.parametrize(
+    ("restriction", "no_site"),
+    [
+        ("mnase", True),
+        ("MNase", True),
+        (" dnase ", True),
+        ("100", True),
+        ("DpnII", False),
+        ("HpaII,HinfI", False),
+        ("DpnII,100", False),
+    ],
+)
+def test_restrictions_that_cut_at_no_site(restriction, no_site):
+    assert cuts_at_no_site(restriction) is no_site
+
+
 # ------------------------------------------------------------------ #
 #  Validation                                                          #
 # ------------------------------------------------------------------ #
+
+
+def test_microc_digests_with_mnase():
+    """-m MicroC's restriction is mnase: the default becomes it, mnase in
+    any case is kept, any other is refused."""
+    spec = JobSpec(mode="microc", sample="/reads/JS001", genome="/g/W303/W303")
+    assert spec.restriction == "mnase"
+    # --hicstuff's default, without --filter, which hicstuff refuses with mnase
+    assert spec.hicstuff_opts == "--mapping 5spm --duplicates --plot --no-cleanup"
+    given = JobSpec(mode="microc", sample="/r/JS001", genome="/g/W303", restriction="MNase")
+    assert given.restriction == "MNase"
+    with pytest.raises(ValueError, match="-m MicroC maps a library digested with MNase"):
+        JobSpec(mode="microc", sample="/reads/JS001", genome="/g/W303", restriction="DpnII")
+    # Hi-C keeps its restriction, mnase included
+    assert JobSpec(mode="hic", sample="/r/JS001", genome="/g/W303").restriction == "HpaII,HinfI"
 
 
 def test_calibration_without_input_raises():
@@ -210,9 +255,38 @@ def test_calibration_with_input_ok():
     assert spec.do_calibration
 
 
+@pytest.mark.parametrize(
+    ("kwargs", "options"),
+    [
+        ({"mode": "hic"}, HICSTUFF_OPTS),
+        (
+            {"mode": "hic", "restriction": "DNase"},
+            "--mapping 5spm --duplicates --plot --no-cleanup",
+        ),
+        ({"mode": "hic", "restriction": "1000"}, "--mapping 5spm --duplicates --plot --no-cleanup"),
+        ({"mode": "microc", "hicstuff_opts": "-m 5spm -D"}, "-m 5spm -D"),
+        ({"mode": "mnase", "restriction": "mnase"}, HICSTUFF_OPTS),
+    ],
+)
+def test_hicstuff_s_default_without_sites(kwargs, options):
+    """The default --hicstuff of a Hi-C run whose restriction cuts at no site
+    leaves out --filter; options given are kept."""
+    spec = JobSpec(sample="/reads/JS001", genome="/g/W303/W303", **kwargs)
+    assert spec.hicstuff_opts == options
+
+
 # ------------------------------------------------------------------ #
 #  to_cli_args round-trip                                              #
 # ------------------------------------------------------------------ #
+
+
+def test_to_cli_args_of_microc():
+    spec = JobSpec(mode="microc", sample="/reads/JS001", genome="/g/W303/W303", hash="TSTRUN")
+    args = spec.to_cli_args()
+    assert args[args.index("--mode") + 1] == "MicroC"
+    assert args[args.index("--restriction") + 1] == "mnase"
+    assert args[args.index("--hicstuff") + 1] == "--mapping 5spm --duplicates --plot --no-cleanup"
+    assert JobSpec(**{"mode": "MicroC", "sample": "/reads/JS001", "genome": "/g/W303/W303"})
 
 
 def test_to_cli_args_minimal():
