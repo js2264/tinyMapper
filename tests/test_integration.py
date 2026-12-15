@@ -474,6 +474,36 @@ def test_hic():
 
 
 @requires_env
+def test_hic_infers_its_enzymes():
+    """Without --restriction, hicstuff pipeline runs without --enzyme, and
+    infers the enzymes from the reads: the report names them. The log names
+    the programs of the run, with their paths and versions."""
+    output = TESTS_RESULTS_DIR / "hic_inferred"
+    result = _run(
+        [
+            "-m",
+            "HiC",
+            "-s",
+            _sample("testHiC"),
+            "-g",
+            _genome("R64-1-1/R64-1-1"),
+            "--binning",
+            "2000",
+        ],
+        output,
+    )
+    assert result.returncode == 0, "HiC without --restriction failed"
+    sections = _check_run(output, "testHiC", "HiC")
+    assert sections["run"]["restriction"] is None
+    assert "DpnII" in (sections["hicstuff"]["enzyme"] or "").split(",")
+    (hicstuff_log,) = output.glob("testHiC^*.hicstuff_*.log")
+    assert "--enzyme" not in hicstuff_log.read_text().splitlines()[2]
+    log = _newest_log(output, "testHiC").read_text()
+    for program in ("hicstuff", "samtools", "bedtools"):
+        assert re.search(rf" :: INFO :: {program}: \S+ \(version \d+\.\d+[^)]*\)\n", log)
+
+
+@requires_env
 def test_microc():
     """A Micro-C run: hicstuff pipeline with --enzyme mnase, without
     --filter, its map shifted by hicstuff's default, 73 bp, and the tracks and
