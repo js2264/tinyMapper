@@ -10,9 +10,9 @@ came without notes: their sections are summed up from the history.
 ### Breaking changes
 
 - **A paired-end MNase-seq run calls its nucleosomes with hicstuff, which it
-  needs, 4.3.0 or newer,** as do Micro-C runs: the conda environment asks for
-  `hicstuff>=4.3.0`. With an older hicstuff, or none, such a run stops before
-  it starts, and says why ([Upgrading](upgrading.md)).
+  needs, 4.3.0 or newer,** as do Micro-C runs: the conda environment installs
+  hicstuff 4.3.0. With an older hicstuff, or none, such a run stops before it
+  starts, and says why ([Upgrading](upgrading.md)).
   ([#12](https://github.com/js2264/tinyMapper/pull/12))
 
 ### Added
@@ -58,6 +58,12 @@ came without notes: their sections are summed up from the history.
   to filter the uncuts and loops of restriction fragments that such a
   restriction does not make. A `--hicstuff` of yours that gives `--filter`
   (or `-f`) with one stops the run before it starts, with hicstuff's reason.
+  ([#12](https://github.com/js2264/tinyMapper/pull/12))
+- **The conda environment is locked again** (`env/conda-lock.yml`). hicstuff
+  4.3.0 comes from PyPI, as bioconda does not have it yet, and its
+  dependencies from conda; the lock installs tinymapper 0.15.1, where it
+  installed 0.14.25; and it moves to Python 3.13, deepTools 4.0.0 and MACS3
+  3.1.0 ([Installation](installation.md#the-programs)).
   ([#12](https://github.com/js2264/tinyMapper/pull/12))
 
 ### Fixed

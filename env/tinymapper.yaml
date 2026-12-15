@@ -17,9 +17,17 @@ dependencies:
   - macs3
   # Hi-C pipeline, and the nucleosomes of MNase-seq and Micro-C runs:
   # hicstuff nucleosomes, and Micro-C maps shifted by 73 bp by default, came
-  # in 4.3.0
-  - hicstuff>=4.3.0
+  # in 4.3.0, which bioconda does not have yet: it comes from PyPI (pip,
+  # below), its dependencies from here, so that pip installs hicstuff alone.
+  # Move it back here once bioconda has it.
   - cooler
+  - biopython>=1.80
+  - metacooler>=0.7.0
+  - pybigwig>=0.3.23
+  - pybwa>=2.3.2,<2.4
+  - python-isal>=1.5.1
+  # GNU sort, which hicstuff sorts the pairs with
+  - coreutils
   # Genome tools
   - bedtools
   - ucsc-bedGraphToBigWig
@@ -34,3 +42,4 @@ dependencies:
   - pip
   - pip:
     - tinymapper==0.15.1
+    - hicstuff>=4.3.0

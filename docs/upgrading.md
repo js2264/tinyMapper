@@ -11,7 +11,8 @@ A paired-end MNase-seq run calls its nucleosomes with `hicstuff nucleosomes`,
 and a Micro-C run (`-m MicroC`, or `-m HiC --restriction mnase`) has hicstuff
 shift its map and write its nucleosomes: both need hicstuff 4.3.0 or newer,
 and stop before they start with an older one. Make the conda environment
-again from the new lock ([Installation](installation.md)).
+again from the new lock, which installs hicstuff 4.3.0
+([Installation](installation.md)).
 
 ### The MNase-seq window includes its bounds
 

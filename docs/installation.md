@@ -18,7 +18,8 @@ tinymapper --version
 ```
 
 The lock is made again at each release, for that release: the environment
-holds the newest tinymapper, from PyPI.
+holds the newest tinymapper, from PyPI, and hicstuff, from PyPI too until
+bioconda has its 4.3.0.
 
 ## With pip or uv { #with-pip-or-uv }
 
@@ -47,9 +48,9 @@ versions are the lock's.
 | bwa-mem2 | mapping | ChIP-seq, ATAC-seq, MNase-seq, shotgun | 2.3 |
 | STAR | mapping | RNA-seq | 2.7.11b |
 | samtools | filtering, duplicates, statistics | all | 1.24 |
-| deepTools | tracks (`bamCoverage`, `bamCompare`) | all but Hi-C | 3.5.5 (4.0 works too) |
-| MACS3 | peaks | ChIP-seq, ATAC-seq | 3.0.4 |
-| hicstuff | pairs, contact maps, its report; the nucleosomes (`hicstuff nucleosomes`) | Hi-C, Micro-C, MNase-seq | 4.1.0 (4.3.0 needed: lock again once it is released) |
+| deepTools | tracks (`bamCoverage`, `bamCompare`) | all but Hi-C | 4.0.0 (3.5.5 works too) |
+| MACS3 | peaks | ChIP-seq, ATAC-seq | 3.1.0 |
+| hicstuff | pairs, contact maps, its report; the nucleosomes (`hicstuff nucleosomes`) | Hi-C, Micro-C, MNase-seq | 4.3.0, from PyPI |
 | bowtie2 | mapping, with `--hicstuff '--mapping iterative …'` | Hi-C | 2.5.5 |
 | cooler | contact maps | Hi-C, Micro-C | 0.12.1 |
 | bedtools, bedGraphToBigWig | the Hi-C coverage track | Hi-C | 2.31.1, 502 |

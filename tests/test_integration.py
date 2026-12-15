@@ -107,12 +107,11 @@ def _deps_available() -> bool:
         if stripped == "dependencies:":
             in_deps = True
             continue
-        if in_deps:
-            if stripped.startswith("- pip:"):
-                break  # skip pip sub-section
-            if stripped.startswith("- ") and not stripped.startswith("- pip"):
-                pkg = re.split(r"[>=<!\s]", stripped[2:])[0].lower()
-                declared.append(pkg)
+        # The pip sub-section's packages too: hicstuff is one, until bioconda
+        # has its 4.3.0
+        if in_deps and stripped.startswith("- ") and not stripped.startswith("- pip"):
+            pkg = re.split(r"[>=<!\s]", stripped[2:])[0].lower()
+            declared.append(pkg)
     # Check executables
     for pkg in declared:
         bins = _CONDA_TO_BINS.get(pkg)
