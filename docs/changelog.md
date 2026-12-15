@@ -27,6 +27,10 @@ came without notes: their sections are summed up from the history.
 
 ### Added
 
+- **The log names the programs a run runs, with their paths and versions,**
+  after its first records, as `tinyMapper.sh` did before 0.14.21:
+  `samtools: /…/bin/samtools (version 1.21)`. A dry run names their paths
+  alone ([Logs](formats.md#logs)).
 - **The report of a Hi-C run names the enzymes hicstuff cut the genome
   with,** `enzyme` in its section `hicstuff`, and on its page: those of
   `--restriction`, or those hicstuff inferred from the reads. The section

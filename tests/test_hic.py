@@ -19,6 +19,7 @@ from tinymapper.modes.hic import (
     check_hicstuff,
     glob_escape,
     hicstuff_aligner,
+    hicstuff_aligner_program,
     hicstuff_balancing,
     hicstuff_enzyme,
     hicstuff_mapping,
@@ -49,6 +50,31 @@ from tinymapper.runner import TinyMapperRunner
 )
 def test_the_aligner_of_hicstuff_s_options(options, aligner):
     assert hicstuff_aligner(options) == aligner
+
+
+@pytest.mark.parametrize(
+    ("options", "backend", "program"),
+    [
+        # In mapping mode 5spm, auto prefers pybwa, in-process
+        (HICSTUFF_OPTS, None, None),
+        ("--mapping 5spm --aligner-backend binary", None, "bwa"),
+        ("-m 5spm --aligner-backend=BINARY", None, "bwa"),
+        ("-m 5spm", "binary", "bwa"),
+        # The options win over $HICSTUFF_ALIGNER_BACKEND, as for hicstuff
+        ("-m 5spm --aligner-backend python", "binary", None),
+        # Outside 5spm, auto runs the bwa program, when it is on the PATH
+        ("--mapping normal --aligner bwa", None, "bwa"),
+        ("--mapping normal -a bwa --aligner-backend python", None, None),
+        ("--mapping iterative", None, "bowtie2"),
+        ("--mapping normal --aligner minimap2", "python", "minimap2"),
+    ],
+)
+def test_the_aligner_hicstuff_runs_from_the_path(options, backend, program, monkeypatch):
+    if backend is None:
+        monkeypatch.delenv("HICSTUFF_ALIGNER_BACKEND", raising=False)
+    else:
+        monkeypatch.setenv("HICSTUFF_ALIGNER_BACKEND", backend)
+    assert hicstuff_aligner_program(options) == program
 
 
 @pytest.mark.parametrize(

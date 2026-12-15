@@ -32,6 +32,7 @@ shift: hicstuff's default is the shift of the map and of the tracks.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import shlex
 import shutil
@@ -153,6 +154,27 @@ def hicstuff_aligner(hicstuff_opts: str) -> str:
         return "bwa"
     aligner = option_value(shlex.split(hicstuff_opts), "--aligner", "-a")
     return aligner.lower() if aligner else "bowtie2"
+
+
+def hicstuff_aligner_program(hicstuff_opts: str) -> str | None:
+    """The aligner that ``hicstuff pipeline`` runs from the PATH with these
+    options, which a run's log names with its version: bowtie2 or minimap2,
+    and bwa when hicstuff runs the bwa program (--aligner-backend binary, or
+    auto outside mapping mode 5spm; $HICSTUFF_ALIGNER_BACKEND when the options
+    give none, as for hicstuff). None when hicstuff may align in-process, with
+    pybwa, which auto prefers in mapping mode 5spm, tinymapper's default:
+    hicstuff's own log says which it ran."""
+    aligner = hicstuff_aligner(hicstuff_opts)
+    if aligner != "bwa":
+        return aligner
+    backend = (
+        option_value(shlex.split(hicstuff_opts), "--aligner-backend")
+        or os.environ.get("HICSTUFF_ALIGNER_BACKEND")
+        or "auto"
+    ).lower()
+    if backend == "binary" or (backend == "auto" and hicstuff_mapping(hicstuff_opts) != "5spm"):
+        return "bwa"
+    return None
 
 
 def hicstuff_version() -> tuple[int, ...] | None:

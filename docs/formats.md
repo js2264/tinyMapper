@@ -172,6 +172,19 @@ every option of the command line, by its long name, as given or by default:
 2026-12-05,23:07:07 :: INFO :: Pipeline completed successfully: BAM files, tracks, peaks and report written after 0h 1m 12s
 ```
 
+After its first records, the log names each program the run runs, as found
+on the `PATH`, with its version, as `tinyMapper.sh`'s did:
+
+```text
+2026-12-15,10:15:31 :: INFO :: samtools: /home/me/micromamba/envs/tinymapper/bin/samtools (version 1.21)
+```
+
+A dry run names their paths alone: it runs no program, not even to ask its
+version. A Hi-C run names the aligner hicstuff runs when it is a program of
+the `PATH`: bowtie2, or bwa with `--aligner-backend binary` in `--hicstuff`.
+In mapping mode 5spm, the default, hicstuff may align in-process, with pybwa:
+its own log says how, in its header's `aligner` line.
+
 Each command the run runs is logged, after `[EXEC]`. The last line says what
 the run wrote and how long it took; a run that failed ends with
 `Pipeline failed: <why>`. A Hi-C run also has hicstuff's log,

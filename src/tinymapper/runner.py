@@ -16,6 +16,7 @@ from pathlib import Path
 
 from tinymapper import _logging
 from tinymapper._paths import RunPaths
+from tinymapper._programs import log_programs, required_programs
 from tinymapper.models import JobSpec, TinyMapperMode
 
 VERSION = version("tinymapper")
@@ -298,25 +299,12 @@ class TinyMapperRunner:
 
     def _validate_tools(self) -> None:
         spec = self.spec
-        if spec.mode == TinyMapperMode.rna:
-            required = ["STAR", "samtools", "bamCoverage"]
-        elif spec.is_hic:
-            required = ["hicstuff", "samtools", "bedtools", "bedGraphToBigWig"]
-        elif spec.mode == TinyMapperMode.shotgun:
-            required = ["bwa-mem2", "samtools", "bamCoverage"]
-        else:
-            required = ["bwa-mem2", "samtools", "bamCoverage"]
-
-        for tool in required:
+        for tool in required_programs(spec):
             if not shutil.which(tool):
                 raise RuntimeError(
                     f"{tool} not found in PATH. "
                     f"Install it via: micromamba install -c bioconda {tool}"
                 )
-        if spec.do_peaks and not shutil.which("macs3"):
-            raise RuntimeError(
-                "macs3 not found in PATH. Install it via: micromamba install -c bioconda macs3"
-            )
         if spec.is_hic:
             from tinymapper.modes.hic import check_hicstuff
 
@@ -433,7 +421,9 @@ class TinyMapperRunner:
     # ------------------------------------------------------------------ #
 
     def _log_startup(self, sample_r1: Path, sample_r2: Path | None) -> None:
-        """The run's first records: its log's header has its parameters."""
+        """The run's first records, its log's header having its parameters: the
+        run, its reads, its log files, then the programs it runs, with their
+        paths and versions (tinymapper._programs)."""
         spec = self.spec
         logger.info(
             "tinymapper v%s: %s run %s of %s", VERSION, spec.mode.value, spec.hash, spec.sample
@@ -445,6 +435,8 @@ class TinyMapperRunner:
         logger.info(
             "Log file: %s; errors of the programs: %s", self.paths.logfile, self.paths.errfile
         )
+        # The programs, with their paths and versions, as tinyMapper.sh named them
+        log_programs(spec, paired=sample_r2 is not None)
 
     # ------------------------------------------------------------------ #
     #  Cleanup                                                             #
