@@ -4,6 +4,7 @@ the genome's bwa index, and hicstuff's temporary directory."""
 from __future__ import annotations
 
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -13,11 +14,14 @@ from tinymapper.modes.hic import (
     BWA_INDEX,
     _hicstuff_logs,
     _move_outputs,
+    _run_hicstuff,
     bwa_index_prefix,
     check_hicstuff,
     glob_escape,
     hicstuff_aligner,
+    hicstuff_aligner_program,
     hicstuff_balancing,
+    hicstuff_enzyme,
     hicstuff_mapping,
     hicstuff_nucleosomes,
     hicstuff_options,
@@ -46,6 +50,31 @@ from tinymapper.runner import TinyMapperRunner
 )
 def test_the_aligner_of_hicstuff_s_options(options, aligner):
     assert hicstuff_aligner(options) == aligner
+
+
+@pytest.mark.parametrize(
+    ("options", "backend", "program"),
+    [
+        # In mapping mode 5spm, auto prefers pybwa, in-process
+        (HICSTUFF_OPTS, None, None),
+        ("--mapping 5spm --aligner-backend binary", None, "bwa"),
+        ("-m 5spm --aligner-backend=BINARY", None, "bwa"),
+        ("-m 5spm", "binary", "bwa"),
+        # The options win over $HICSTUFF_ALIGNER_BACKEND, as for hicstuff
+        ("-m 5spm --aligner-backend python", "binary", None),
+        # Outside 5spm, auto runs the bwa program, when it is on the PATH
+        ("--mapping normal --aligner bwa", None, "bwa"),
+        ("--mapping normal -a bwa --aligner-backend python", None, None),
+        ("--mapping iterative", None, "bowtie2"),
+        ("--mapping normal --aligner minimap2", "python", "minimap2"),
+    ],
+)
+def test_the_aligner_hicstuff_runs_from_the_path(options, backend, program, monkeypatch):
+    if backend is None:
+        monkeypatch.delenv("HICSTUFF_ALIGNER_BACKEND", raising=False)
+    else:
+        monkeypatch.setenv("HICSTUFF_ALIGNER_BACKEND", backend)
+    assert hicstuff_aligner_program(options) == program
 
 
 @pytest.mark.parametrize(
@@ -119,7 +148,13 @@ def test_no_hicstuff_has_no_version(tmp_path, monkeypatch):
 
 
 def test_an_old_hicstuff_cannot_map_in_mode_5spm(tmp_path, hicstuff_on_path):
-    spec = JobSpec(mode="hic", sample="reads/JS001", genome="genome/W303", output=tmp_path)
+    spec = JobSpec(
+        mode="hic",
+        sample="reads/JS001",
+        genome="genome/W303",
+        output=tmp_path,
+        restriction="DpnII,HinfI",
+    )
     hicstuff_on_path("hicstuff, version 3.2.5")
     with pytest.raises(RuntimeError, match=r"hicstuff 3\.2\.5 cannot map with --mapping 5spm"):
         check_hicstuff(spec)
@@ -128,6 +163,38 @@ def test_an_old_hicstuff_cannot_map_in_mode_5spm(tmp_path, hicstuff_on_path):
     check_hicstuff(spec.model_copy(update={"hicstuff_opts": "--mapping iterative"}))
     hicstuff_on_path("hicstuff, version 4.1.0")
     check_hicstuff(spec)
+    hicstuff_on_path("a hicstuff that does not tell")
+    check_hicstuff(spec)
+
+
+def test_an_old_hicstuff_cannot_infer_the_enzymes(tmp_path, hicstuff_on_path):
+    """Without --restriction, hicstuff is given no enzyme, and infers them from
+    the reads, which hicstuff 4.2.0 added: an older one would cut the genome
+    into chunks of 5000 bp instead."""
+    spec = JobSpec(mode="hic", sample="reads/JS001", genome="genome/W303", output=tmp_path)
+    hicstuff_on_path("hicstuff, version 4.1.0")
+    with pytest.raises(
+        RuntimeError,
+        match=r"hicstuff 4\.1\.0 cannot infer the restriction enzymes from the reads, .* it "
+        r"needs hicstuff 4\.2\.0 or newer\. Upgrade hicstuff, or give the library's enzymes "
+        r"with --restriction",
+    ):
+        check_hicstuff(spec)
+    # Whatever maps: bowtie2 as well
+    with pytest.raises(RuntimeError, match="cannot infer the restriction enzymes"):
+        check_hicstuff(spec.model_copy(update={"hicstuff_opts": "--mapping iterative"}))
+    # Enzymes given, by --restriction or by --hicstuff's own --enzyme, and a
+    # dry run, which runs no hicstuff, are not checked
+    check_hicstuff(spec.model_copy(update={"restriction": "DpnII,HinfI"}))
+    check_hicstuff(spec.model_copy(update={"hicstuff_opts": "--mapping 5spm -e DpnII"}))
+    check_hicstuff(spec.model_copy(update={"dry_run": True}))
+    # Older still, it says what upgrading to 4.2.0 fixes: both
+    hicstuff_on_path("hicstuff, version 3.2.5")
+    with pytest.raises(RuntimeError, match=r"hicstuff 3\.2\.5 cannot infer"):
+        check_hicstuff(spec)
+    for version in ("4.2.0", "4.3.0"):
+        hicstuff_on_path(f"hicstuff, version {version}")
+        check_hicstuff(spec)
     hicstuff_on_path("a hicstuff that does not tell")
     check_hicstuff(spec)
 
@@ -222,6 +289,75 @@ def _spec(mode="hic", **kwargs):
 )
 def test_hicstuff_s_options_without_filter_for_a_restriction_without_sites(kwargs, options):
     assert hicstuff_options(_spec(**kwargs)) == options
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "enzyme"),
+    [
+        # None: hicstuff infers them from the reads
+        (dict(), None),
+        (dict(restriction=" "), None),
+        (dict(restriction="DpnII,HinfI"), "DpnII,HinfI"),
+        (dict(hicstuff_opts="--mapping 5spm --enzyme DpnII"), "DpnII"),
+        (dict(hicstuff_opts="-m 5spm --enzyme=HinfI"), "HinfI"),
+        # --hicstuff's own comes after --restriction's on hicstuff's command
+        # line, and wins, as for click
+        (dict(restriction="HinfI", hicstuff_opts="-m 5spm -e DpnII"), "DpnII"),
+        (dict(mode="microc"), "mnase"),
+    ],
+)
+def test_the_enzymes_hicstuff_is_given(kwargs, enzyme):
+    assert hicstuff_enzyme(_spec(**kwargs)) == enzyme
+
+
+@pytest.mark.parametrize(
+    ("restriction", "hicstuff_says", "raised"),
+    [
+        (
+            "",
+            "ERROR :: Filtering 3C events (-f) needs a restriction enzyme: none stands out in "
+            "the reads. Give it with -e.",
+            RuntimeError,
+        ),
+        ("", "ERROR :: another failure", subprocess.CalledProcessError),
+        # Given its enzymes, hicstuff infers none
+        ("DpnII", "none stands out in the reads", subprocess.CalledProcessError),
+    ],
+)
+def test_hicstuff_that_finds_no_enzyme_in_the_reads(
+    tmp_path, monkeypatch, restriction, hicstuff_says, raised
+):
+    """hicstuff stops a run that filters its pairs when no enzyme stands out in
+    the reads, and asks for -e: the run says to give --restriction."""
+    spec = JobSpec(
+        mode="hic",
+        sample="reads/JS001",
+        genome="genome/W303",
+        output=tmp_path,
+        hash="TSTRUN",
+        restriction=restriction,
+    )
+    paths = TinyMapperRunner(spec).paths
+    (tmp_path / "JS001^TSTRUN.hicstuff_20261215120000.log").write_text(
+        f"## hicstuff: v4.3.0 log file\n---\n{hicstuff_says}\n"
+    )
+
+    def fail(cmd, *args, **kwargs):
+        raise subprocess.CalledProcessError(1, cmd)
+
+    monkeypatch.setattr("tinymapper.modes.hic.run_cmd", fail)
+    with pytest.raises(raised) as caught:
+        _run_hicstuff(spec, paths, Path("JS001_R1.fq.gz"), Path("JS001_R2.fq.gz"), tmp_path / "log")
+    if raised is RuntimeError:
+        assert "found no restriction enzyme in the reads" in str(caught.value)
+        assert "give the enzymes with --restriction" in str(caught.value)
+
+
+def test_filtering_with_hicstuff_s_own_enzyme_without_sites_is_refused():
+    """--hicstuff's own --enzyme counts, as hicstuff takes it over --restriction."""
+    spec = _spec(hicstuff_opts="--mapping 5spm --enzyme DNase --filter")
+    with pytest.raises(RuntimeError, match="which hicstuff refuses with --enzyme DNase"):
+        check_hicstuff(spec)
 
 
 def test_hicstuff_s_options_of_a_spec_changed_after_it_was_made():

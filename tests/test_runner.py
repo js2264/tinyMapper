@@ -677,9 +677,32 @@ def test_micro_c_needs_pairs(tmp_path):
 
 
 def test_hic_keeps_its_filter(tmp_path):
-    """A Hi-C library, digested with restriction enzymes, is filtered."""
+    """A Hi-C library, digested with restriction enzymes, is filtered. By
+    default, hicstuff is given no enzyme: it infers them from the reads."""
     (pipeline,) = [
         c for c in _dry_run_commands(tmp_path, "hic") if c.startswith("hicstuff pipeline ")
     ]
-    assert "--enzyme HpaII,HinfI " in pipeline
+    assert "--enzyme" not in pipeline
     assert "--mapping 5spm --duplicates --filter --plot --no-cleanup " in pipeline
+    assert "hicstuff pipeline infers the restriction enzymes from the reads" in _log(tmp_path)
+
+
+def test_a_dry_run_logs_the_paths_of_its_programs(tmp_path):
+    """As tinyMapper.sh did, but without their versions: a dry run runs no
+    program."""
+    _dry_run_commands(tmp_path, "chip", with_input=True)
+    log = _log(tmp_path)
+    for program in ("bwa-mem2", "samtools", "bamCoverage", "macs3", "bamCompare"):
+        assert f" :: INFO :: {program}: /usr/bin/fake\n" in log
+    assert "(version" not in log
+    # After the run's first records, before its first command
+    assert log.index("errors of the programs:") < log.index("bwa-mem2: /usr/bin/fake")
+    assert log.index("bamCompare: /usr/bin/fake") < log.index("[EXEC]")
+
+
+def test_hic_gives_hicstuff_its_restriction(tmp_path):
+    cmds = _dry_run_commands(tmp_path, "hic", restriction="DpnII,HinfI")
+    (pipeline,) = [c for c in cmds if c.startswith("hicstuff pipeline ")]
+    assert " --enzyme DpnII,HinfI " in pipeline
+    assert "--mapping 5spm --duplicates --filter --plot --no-cleanup " in pipeline
+    assert "infers the restriction enzymes" not in _log(tmp_path)

@@ -131,6 +131,7 @@
   {% endif %}
   {{ kit.facts([
     ("hicstuff", h.version or "NA"),
+    ("Enzymes", h.enzyme or "NA"),
     ("Read pairs", kit.number(h.read_pairs)),
     ("Pairs mapped", kit.number(h.mapped_pairs)),
     ("Final pairs", kit.number(h.final_pairs)),

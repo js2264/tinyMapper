@@ -263,6 +263,8 @@ def test_the_report_of_a_hi_c_run_links_to_hicstuff_s(written):
     sections = _sections(written, "testHiC")
     hicstuff = sections["hicstuff"]
     assert (hicstuff["version"], hicstuff["trans_ratio"]) == ("4.1.0", "0.2218")
+    # The enzymes hicstuff cut the genome with, as its report says
+    assert (sections["run"]["restriction"], hicstuff["enzyme"]) == ("DpnII,HinfI", "DpnII,HinfI")
     assert hicstuff["report"] == "matrices/testHiC/testHiC.report.html"
     # A pair is two reads
     assert (sections["reads"]["reads"], sections["reads"]["kept"]) == ("200000", "103990")
@@ -270,6 +272,28 @@ def test_the_report_of_a_hi_c_run_links_to_hicstuff_s(written):
     page = (written / "testHiC.report.html").read_text()
     link = os.path.relpath(RUN / "matrices" / "testHiC" / "testHiC.report.html", written)
     assert f'href="{link}"' in page
+
+
+def test_the_report_of_a_hi_c_run_whose_enzymes_hicstuff_inferred(tmp_path):
+    """A run given no --restriction leaves the enzymes to hicstuff, which
+    infers them from the reads: the section run has none, the section hicstuff
+    those hicstuff's report says it cut the genome with."""
+    run = tmp_path / "run"
+    shutil.copytree(RUN, run)
+    (log,) = (run / "logs").glob("testHiC.tinymapper_*.log")
+    text = log.read_text()
+    log.write_text(
+        text.replace(" --restriction DpnII,HinfI", "").replace(
+            "## restriction: DpnII,HinfI\n", "## restriction:\n"
+        )
+    )
+    assert read_header(log)["restriction"] == ""
+    write_reports(run, sample="testHiC", report_dir=tmp_path / "reports")
+    sections = _sections(tmp_path / "reports", "testHiC")
+    assert sections["run"]["restriction"] is None
+    assert sections["hicstuff"]["enzyme"] == "DpnII,HinfI"
+    page = (tmp_path / "reports" / "testHiC.report.html").read_text()
+    assert "Enzymes" in page and "DpnII,HinfI" in page
 
 
 def test_the_report_of_a_shotgun_run(written):

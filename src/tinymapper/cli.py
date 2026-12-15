@@ -213,8 +213,12 @@ click.rich_click.OPTION_GROUPS = {
     "-re",
     "--restriction",
     default=RESTRICTION,
-    show_default=True,
-    help="Restriction enzyme(s) for HiC (e.g. DpnII,HinfI); MicroC takes mnase alone.",
+    show_default="none: hicstuff infers them from the reads; mnase with MicroC",
+    help=(
+        "Restriction enzyme(s) for HiC (e.g. DpnII,HinfI), as hicstuff pipeline --enzyme "
+        "takes them.  Left out, hicstuff (4.2.0 or newer) infers them from the reads.  "
+        "MicroC takes mnase alone."
+    ),
 )
 @click.option(
     "-b",

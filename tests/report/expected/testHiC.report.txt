@@ -47,6 +47,7 @@ duplicates_pct  0.92
 
 [hicstuff]
 version       4.1.0
+enzyme        DpnII,HinfI
 read_pairs    100000
 mapped_pairs  64881
 final_pairs   51995

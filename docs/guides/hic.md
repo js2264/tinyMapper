@@ -11,17 +11,19 @@ tinymapper -m HiC \
     -s ~/reads/JS001 \
     -g ~/genomes/W303/W303 \
     -o ~/results \
-    --binning 1000 \
-    --restriction DpnII,HinfI
+    --binning 1000
 ```
 
-`--restriction` names the enzymes the library was digested with, and
-`--binning` the bin size of the contact map, in bp.
+`--binning` is the bin size of the contact map, in bp. hicstuff finds the
+restriction enzymes the library was digested with in its reads;
+`--restriction DpnII,HinfI` names them instead
+([Restriction enzymes](#restriction-enzymes)).
 
 ## What it does
 
 1. **hicstuff pipeline** maps the pairs, assigns them to restriction
-   fragments, filters them, removes their duplicates, and bins them into a
+   fragments, those of `--restriction`'s enzymes or of the enzymes it infers
+   from the reads, filters them, removes their duplicates, and bins them into a
    contact map, at `--binning` and coarser resolutions (`.cool`, `.mcool`).
    `--hicstuff` passes it options
    (`--mapping 5spm --duplicates --filter --plot --no-cleanup` by default).
@@ -48,6 +50,34 @@ tinymapper -m HiC -s ~/reads/JS001 -g ~/genomes/W303/W303 \
 
 hicstuff's temporary files go to `tmp/<sample>^<hash>/`, a folder of the
 run's own, which the run removes at its end.
+
+### Restriction enzymes { #restriction-enzymes }
+
+Without `--restriction`, tinymapper gives hicstuff no `--enzyme`: hicstuff
+infers the enzymes of the library from its first million read pairs, from
+their ligation junctions (`GATCGATC` for DpnII) and the cut sites their reads
+start at, and cuts the genome at their sites. Its log says which it found, and
+so does the run's report, as `enzyme` in its section `hicstuff`
+([The report of a run](../formats.md#the-report-of-a-run)). To know them
+before a run:
+
+```bash
+hicstuff enzyme -F ~/reads/JS001_R1.fq.gz -R ~/reads/JS001_R2.fq.gz
+```
+
+When no enzyme stands out in the reads, hicstuff stops a run that filters its
+pairs, as the default `--hicstuff` does (`--filter`), and the run says to give
+the enzymes; a run that does not filter them has its genome cut into chunks of
+5000 bp instead. `--restriction` gives the enzymes, which hicstuff then takes
+as they are:
+
+```bash
+tinymapper -m HiC -s ~/reads/JS001 -g ~/genomes/W303/W303 --restriction DpnII,HinfI
+```
+
+Inferring them needs hicstuff 4.2.0 or newer: with an older one, a run without
+`--restriction` stops before it starts. Until 0.15.1, tinymapper gave hicstuff
+`HpaII,HinfI` by default, from 0.14.21, and `DpnII,HinfI` before.
 
 ### Micro-C
 

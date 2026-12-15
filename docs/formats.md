@@ -172,6 +172,19 @@ every option of the command line, by its long name, as given or by default:
 2026-12-05,23:07:07 :: INFO :: Pipeline completed successfully: BAM files, tracks, peaks and report written after 0h 1m 12s
 ```
 
+After its first records, the log names each program the run runs, as found
+on the `PATH`, with its version, as `tinyMapper.sh`'s did:
+
+```text
+2026-12-15,10:15:31 :: INFO :: samtools: /home/me/micromamba/envs/tinymapper/bin/samtools (version 1.21)
+```
+
+A dry run names their paths alone: it runs no program, not even to ask its
+version. A Hi-C run names the aligner hicstuff runs when it is a program of
+the `PATH`: bowtie2, or bwa with `--aligner-backend binary` in `--hicstuff`.
+In mapping mode 5spm, the default, hicstuff may align in-process, with pybwa:
+its own log says how, in its header's `aligner` line.
+
 Each command the run runs is logged, after `[EXEC]`. The last line says what
 the run wrote and how long it took; a run that failed ends with
 `Pipeline failed: <why>`. A Hi-C run also has hicstuff's log,
@@ -227,7 +240,7 @@ for Hi-C and Micro-C.
 | `run` | `gsize` | bp (ChIP-seq, ATAC-seq) | |
 | `run` | `extend_reads` | bp | |
 | `run` | `mnase_sizes` | bp, the smallest and the largest (MNase-seq) | |
-| `run` | `hicstuff`, `restriction`, `binning` | hicstuff's options, the enzymes, bp (Hi-C, Micro-C, whose restriction is `mnase`) | |
+| `run` | `hicstuff`, `restriction`, `binning` | hicstuff's options, `--restriction`'s enzymes, `NA` when hicstuff inferred them, bp (Hi-C, Micro-C, whose restriction is `mnase`) | |
 | `run` | `as_single_end` | `true` or `false` (shotgun) | |
 | `commands` | `tinymapper` | the command line of the run | |
 | `reads` | `paired` | `true` for pairs | |
@@ -257,6 +270,7 @@ for Hi-C and Micro-C.
 | `strands` | `forward`, `reverse` | kept reads on each strand, as the stranded tracks split them | |
 | `strands` | `forward_pct` | % of both | |
 | `hicstuff` | `version` | the hicstuff that wrote its report | |
+| `hicstuff` | `enzyme` | the enzymes hicstuff cut the genome with, as its report says: `--restriction`'s, or those it inferred from the reads; a chunk size, `5000`, when none stood out | |
 | `hicstuff` | `read_pairs`, `mapped_pairs`, `final_pairs` | pairs sequenced, with both reads mapped, kept | |
 | `hicstuff` | `trans_ratio` | the share of the kept pairs between two chromosomes, from 0 to 1 | |
 | `hicstuff` | `report` | hicstuff's report, relative to the output directory | |
