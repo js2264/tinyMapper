@@ -677,9 +677,19 @@ def test_micro_c_needs_pairs(tmp_path):
 
 
 def test_hic_keeps_its_filter(tmp_path):
-    """A Hi-C library, digested with restriction enzymes, is filtered."""
+    """A Hi-C library, digested with restriction enzymes, is filtered. By
+    default, hicstuff is given no enzyme: it infers them from the reads."""
     (pipeline,) = [
         c for c in _dry_run_commands(tmp_path, "hic") if c.startswith("hicstuff pipeline ")
     ]
-    assert "--enzyme HpaII,HinfI " in pipeline
+    assert "--enzyme" not in pipeline
     assert "--mapping 5spm --duplicates --filter --plot --no-cleanup " in pipeline
+    assert "hicstuff pipeline infers the restriction enzymes from the reads" in _log(tmp_path)
+
+
+def test_hic_gives_hicstuff_its_restriction(tmp_path):
+    cmds = _dry_run_commands(tmp_path, "hic", restriction="DpnII,HinfI")
+    (pipeline,) = [c for c in cmds if c.startswith("hicstuff pipeline ")]
+    assert " --enzyme DpnII,HinfI " in pipeline
+    assert "--mapping 5spm --duplicates --filter --plot --no-cleanup " in pipeline
+    assert "infers the restriction enzymes" not in _log(tmp_path)

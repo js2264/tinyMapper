@@ -16,6 +16,10 @@ files go to a directory of the run's own, ``tmp/<sample>^<hash>/``, which the
 run removes at its end (unless --keepIntermediate): with 5spm, it holds the
 bwa index that hicstuff builds for a genome without one.
 
+hicstuff is given the enzymes of --restriction, or none when it is left out:
+hicstuff 4.2.0 and newer then infer them from the reads, and its report says
+which it found.
+
 A Micro-C library (mode MicroC, or HiC with ``--restriction mnase``) is
 digested with MNase: hicstuff runs with ``--enzyme mnase``, and the default
 ``--hicstuff`` without ``--filter``, which hicstuff refuses with a restriction
@@ -42,6 +46,7 @@ from tinymapper.models import (
     MICROC_ENZYME,
     JobSpec,
     cuts_at_no_site,
+    option_value,
 )
 
 logger = logging.getLogger(__name__)
@@ -54,6 +59,9 @@ REPORT_FILES = ("report.txt", "report.html", "report_mqc.yaml")
 #: The first hicstuff that maps in mode 5spm (bwa mem -5SPM), tinymapper's
 #: default, and writes its report under another prefix (hicstuff report).
 HICSTUFF_5SPM = (4, 1, 0)
+#: The first hicstuff that infers the enzymes of a run given no --enzyme from
+#: its reads; an older one cuts the genome into chunks of 5000 bp instead.
+HICSTUFF_INFERS_ENZYMES = (4, 2, 0)
 #: The first hicstuff that shifts a Micro-C map by 73 bp by default, and
 #: writes the tracks and calls of its nucleosomes (hicstuff nucleosomes): the
 #: command tells it, which a hicstuff installed from its default branch has
@@ -70,23 +78,14 @@ NUCLEOSOME_FILES = {
 #: (hicstuff 4.3.0 or newer), after its prefix: the pairs of each orientation,
 #: same strand (++ and --), inward (+-) and outward (-+), unbalanced.
 ORIENTATION_MAPS = ("same_strand", "inward", "outward")
+#: What hicstuff pipeline logs as it stops, given no --enzyme and --filter, when
+#: no enzyme stands out in the reads (hicstuff 4.2.0 and newer).
+NO_ENZYME = "none stands out in the reads"
 #: hicstuff's reason to refuse --filter with a restriction that cuts at no site.
 FILTER_NEEDS_SITES = (
     "Filtering 3C events (-f) needs restriction enzymes: MNase, DNase and chunk sizes cut at "
     "no site."
 )
-
-
-def _option(tokens: list[str], *names: str) -> str | None:
-    """The value of the last of the options *names* among *tokens*."""
-    value = None
-    for index, token in enumerate(tokens):
-        for name in names:
-            if token == name and index + 1 < len(tokens):
-                value = tokens[index + 1]
-            elif name.startswith("--") and token.startswith(f"{name}="):
-                value = token.split("=", 1)[1]
-    return value
 
 
 def _filters(hicstuff_opts: str) -> bool:
@@ -119,8 +118,16 @@ def hicstuff_pairs(hicstuff_opts: str) -> str:
 def hicstuff_mapping(hicstuff_opts: str) -> str:
     """The mapping mode of ``hicstuff pipeline`` with these options: its
     --mapping, else normal (hicstuff's default)."""
-    mapping = _option(shlex.split(hicstuff_opts), "--mapping", "-m")
+    mapping = option_value(shlex.split(hicstuff_opts), "--mapping", "-m")
     return mapping.lower() if mapping else "normal"
+
+
+def hicstuff_enzyme(spec: JobSpec) -> str | None:
+    """The enzymes ``hicstuff pipeline`` is given for a run: --hicstuff's own
+    --enzyme (-e), which wins, else --restriction; None when neither gives
+    any, and hicstuff infers them from the reads."""
+    given = option_value(shlex.split(spec.hicstuff_opts), "--enzyme", "-e")
+    return given or spec.restriction or None
 
 
 def hicstuff_balancing(hicstuff_opts: str, balance_opts: str) -> str:
@@ -130,7 +137,7 @@ def hicstuff_balancing(hicstuff_opts: str, balance_opts: str) -> str:
     --hicstuff options give their own, which win."""
     if not balance_opts.strip():
         return ""
-    if _option(shlex.split(hicstuff_opts), "--balancing-args", "-B") is not None:
+    if option_value(shlex.split(hicstuff_opts), "--balancing-args", "-B") is not None:
         logger.warning(
             "--hicstuff gives hicstuff its own --balancing-args: --balance is not used (%s)",
             balance_opts,
@@ -144,7 +151,7 @@ def hicstuff_aligner(hicstuff_opts: str) -> str:
     mapping mode 5spm, else its --aligner, else bowtie2 (hicstuff's default)."""
     if hicstuff_mapping(hicstuff_opts) == "5spm":
         return "bwa"
-    aligner = _option(shlex.split(hicstuff_opts), "--aligner", "-a")
+    aligner = option_value(shlex.split(hicstuff_opts), "--aligner", "-a")
     return aligner.lower() if aligner else "bowtie2"
 
 
@@ -189,29 +196,42 @@ def check_hicstuff(spec: JobSpec) -> None:
     cannot do: --filter given in --hicstuff with a restriction that cuts at no
     site (mnase, dnase or a chunk size); a Micro-C run (mnase) with a hicstuff
     older than 4.3.0, which neither shifts its map by default nor writes its
-    nucleosomes (it has no command nucleosomes); mapping mode 5spm, the
-    default, with one older than 4.1.0. A dry run, which runs no hicstuff, has
-    its hicstuff not checked."""
-    if cuts_at_no_site(spec.restriction) and _filters(hicstuff_options(spec)):
+    nucleosomes (it has no command nucleosomes); no enzyme, the default, with
+    one older than 4.2.0, which would cut the genome into chunks instead of
+    inferring the enzymes from the reads; mapping mode 5spm, the default, with
+    one older than 4.1.0. A dry run, which runs no hicstuff, has its hicstuff
+    not checked."""
+    enzyme = hicstuff_enzyme(spec) or ""
+    if cuts_at_no_site(enzyme) and _filters(hicstuff_options(spec)):
         raise RuntimeError(
             f"--hicstuff filters 3C events (--filter, -f), which hicstuff refuses with "
-            f"--restriction {spec.restriction}: {FILTER_NEEDS_SITES} Leave out --filter."
+            f"--enzyme {enzyme}: {FILTER_NEEDS_SITES} Leave out --filter."
         )
     if spec.dry_run:
         return
-    if spec.restriction.strip().lower() == MICROC_ENZYME and hicstuff_nucleosomes() is False:
+    if enzyme.lower() == MICROC_ENZYME and hicstuff_nucleosomes() is False:
         raise RuntimeError(
             _no_nucleosomes(
                 "map a Micro-C library as tinymapper does, its map shifted to the dyads of "
                 "its nucleosomes and their tracks and calls written"
             )
         )
-    if hicstuff_mapping(spec.hicstuff_opts) != "5spm":
+    infers = not enzyme
+    five_spm = hicstuff_mapping(spec.hicstuff_opts) == "5spm"
+    if not infers and not five_spm:
         return
     version = hicstuff_version()
-    if version is None or version >= HICSTUFF_5SPM:
+    if version is None:
         return
     found = ".".join(str(part) for part in version)
+    if infers and version < HICSTUFF_INFERS_ENZYMES:
+        raise RuntimeError(
+            f"hicstuff {found} cannot infer the restriction enzymes from the reads, which "
+            "tinymapper leaves to it without --restriction: it needs hicstuff 4.2.0 or newer. "
+            "Upgrade hicstuff, or give the library's enzymes with --restriction"
+        )
+    if not five_spm or version >= HICSTUFF_5SPM:
+        return
     raise RuntimeError(
         f"hicstuff {found} cannot map with --mapping 5spm, tinymapper's default since "
         "0.15.0: it needs hicstuff 4.1.0 or newer. Upgrade hicstuff, or map with bowtie2 "
@@ -258,6 +278,10 @@ def run(
             "hicstuff pipeline runs without --filter, which it refuses with --enzyme %s: %s",
             spec.restriction,
             hicstuff_options(spec),
+        )
+    if hicstuff_enzyme(spec) is None:
+        logger.info(
+            "No --restriction: hicstuff pipeline infers the restriction enzymes from the reads"
         )
     _setup_tmp_genome(spec, paths, log_file)
     _run_hicstuff(spec, paths, sample_r1, sample_r2, log_file)
@@ -318,10 +342,12 @@ def _run_hicstuff(
     """Run hicstuff pipeline."""
     prefix = f"{spec.sample_base}^{spec.hash}"
     logger.info("Running hicstuff pipeline")
+    # No --enzyme: hicstuff infers the enzymes from the reads.
+    enzyme = f"--enzyme {spec.restriction} " if spec.restriction else ""
     cmd = (
         f"hicstuff pipeline "
         f"--threads {spec.threads} "
-        f"--enzyme {spec.restriction} "
+        f"{enzyme}"
         f"--outdir {spec.output} "
         f"--prefix {prefix} "
         f"--tmpdir {paths.hicstuff_tmp_dir} "
@@ -334,7 +360,20 @@ def _run_hicstuff(
         f"--genome {paths.hic_genome_fasta} "
         f"{r1} {r2}"
     )
-    run_cmd(cmd, log_file, spec.dry_run)
+    try:
+        run_cmd(cmd, log_file, spec.dry_run)
+    except subprocess.CalledProcessError as error:
+        found_none = hicstuff_enzyme(spec) is None and any(
+            NO_ENZYME in log.read_text(encoding="utf-8", errors="replace")
+            for log in _hicstuff_logs(spec)
+        )
+        if not found_none:
+            raise
+        raise RuntimeError(
+            "hicstuff pipeline found no restriction enzyme in the reads, which it needs to "
+            "filter the pairs (--filter): give the enzymes with --restriction "
+            "(hicstuff enzyme -F <R1> -R <R2> tests the reads for them)"
+        ) from error
 
 
 def _distance_law(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:

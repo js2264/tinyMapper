@@ -9,6 +9,16 @@ came without notes: their sections are summed up from the history.
 
 ### Breaking changes
 
+- **A Hi-C run without `--restriction` has hicstuff infer the restriction
+  enzymes from the reads,** where tinymapper gave it `HpaII,HinfI`:
+  `hicstuff pipeline` runs without `--enzyme`, which needs hicstuff 4.2.0 or
+  newer, and with an older one such a run stops before it starts. When no
+  enzyme stands out in the reads, hicstuff stops a run that filters its pairs,
+  the default, and the run says to give them with `--restriction`.
+  `--restriction HpaII,HinfI` maps as before
+  ([Restriction enzymes](guides/hic.md#restriction-enzymes)). 0.14.21 had
+  changed the default from `DpnII,HinfI` to `HpaII,HinfI` without saying so
+  ([abd5c9a](https://github.com/js2264/tinyMapper/commit/abd5c9a)).
 - **A paired-end MNase-seq run calls its nucleosomes with hicstuff, which it
   needs, 4.3.0 or newer,** as do Micro-C runs: the conda environment installs
   hicstuff 4.3.0. With an older hicstuff, or none, such a run stops before it
@@ -17,13 +27,18 @@ came without notes: their sections are summed up from the history.
 
 ### Added
 
+- **The report of a Hi-C run names the enzymes hicstuff cut the genome
+  with,** `enzyme` in its section `hicstuff`, and on its page: those of
+  `--restriction`, or those hicstuff inferred from the reads. The section
+  `run` has `restriction` `NA` when it was left out.
 - **`-m MicroC`, for Micro-C libraries:** a Hi-C run whose restriction is
   `mnase`, which runs `hicstuff pipeline --enzyme mnase` with `--hicstuff`'s
   default but `--filter`, which hicstuff refuses with MNase. hicstuff shifts
   its map to the dyads of its nucleosomes, 73 bp from the 5' end of each
   mate, its own default, which tinymapper does not pass; `--hicstuff '…
   --nucleosome-shift auto'` measures the shift on the library instead.
-  `--restriction` takes `mnase` alone with it ([Micro-C](guides/microc.md)).
+  `--restriction` takes `mnase` alone with it, and so does `--hicstuff`'s own
+  `--enzyme` ([Micro-C](guides/microc.md)).
   ([#12](https://github.com/js2264/tinyMapper/pull/12))
 - **The nucleosomes of an MNase-seq run,** called by `hicstuff nucleosomes`
   on the fragments of `--MNaseSizes`, after the three tracks:

@@ -230,8 +230,35 @@ def test_microc_digests_with_mnase():
     assert given.restriction == "MNase"
     with pytest.raises(ValueError, match="-m MicroC maps a library digested with MNase"):
         JobSpec(mode="microc", sample="/reads/JS001", genome="/g/W303", restriction="DpnII")
-    # Hi-C keeps its restriction, mnase included
-    assert JobSpec(mode="hic", sample="/r/JS001", genome="/g/W303").restriction == "HpaII,HinfI"
+    # A blank --restriction is none, which becomes mnase too
+    blank = JobSpec(mode="microc", sample="/r/JS001", genome="/g/W303", restriction="  ")
+    assert blank.restriction == "mnase"
+    # --hicstuff's own --enzyme, which hicstuff would take over mnase, is
+    # refused but for mnase
+    with pytest.raises(ValueError, match="not with --hicstuff's --enzyme DpnII: leave it out"):
+        JobSpec(
+            mode="microc", sample="/r/JS001", genome="/g/W303", hicstuff_opts="-m 5spm -e DpnII"
+        )
+    with pytest.raises(ValueError, match="not with --hicstuff's --enzyme 1000"):
+        JobSpec(mode="microc", sample="/r/JS001", genome="/g/W303", hicstuff_opts="--enzyme=1000")
+    own = JobSpec(
+        mode="microc", sample="/r/JS001", genome="/g/W303", hicstuff_opts="-m 5spm --enzyme MNase"
+    )
+    assert own.restriction == "mnase"
+
+
+def test_hic_has_no_restriction_by_default():
+    """A Hi-C run gives hicstuff no enzyme by default, which it infers from the
+    reads; a restriction given is kept, mnase included, without its blanks."""
+    assert JobSpec(mode="hic", sample="/r/JS001", genome="/g/W303").restriction == ""
+    blank = JobSpec(mode="hic", sample="/r/JS001", genome="/g/W303", restriction=" ")
+    assert blank.restriction == ""
+    given = JobSpec(mode="hic", sample="/r/JS001", genome="/g/W303", restriction=" DpnII ")
+    assert given.restriction == "DpnII"
+    assert JobSpec(mode="hic", sample="/r/JS001", genome="/g/W303", restriction="MNase")
+    # Another enzyme in --hicstuff is for the user to give
+    hic = JobSpec(mode="hic", sample="/r/JS001", genome="/g/W303", hicstuff_opts="-e DpnII")
+    assert hic.hicstuff_opts == "-e DpnII"
 
 
 def test_calibration_without_input_raises():
@@ -340,10 +367,13 @@ def test_to_cli_args_hic_includes_hic_opts():
         hash="TSTRUN",
     )
     args = spec.to_cli_args()
-    assert "--restriction" in args
+    # No --restriction: hicstuff infers the enzymes
+    assert "--restriction" not in args
     assert "--binning" in args
     assert "1000" in args
     assert "--hicstuff" in args
+    given = spec.model_copy(update={"restriction": "DpnII,HinfI"}).to_cli_args()
+    assert given[given.index("--restriction") + 1] == "DpnII,HinfI"
 
 
 def test_to_cli_args_mnase_includes_sizes():

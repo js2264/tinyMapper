@@ -16,7 +16,9 @@ tinymapper -m MicroC \
 ```
 
 It is a [Hi-C](hic.md) run whose restriction is `mnase`, and takes the same
-options; `--restriction` takes no other.
+options; `--restriction` takes no other, nor does `--hicstuff` (`--enzyme`,
+`-e`). hicstuff always runs with `--enzyme mnase`: it does not infer the
+enzymes from the reads, as it does for a Hi-C run without `--restriction`.
 
 ## What it does
 

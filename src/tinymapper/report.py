@@ -554,7 +554,9 @@ def run_section(run: Run) -> dict[str, object]:
         "extend_reads": spec.extend_reads_len,
         "mnase_sizes": spec.mnase_sizes if spec.mode == TinyMapperMode.mnase else None,
         "hicstuff": spec.hicstuff_opts if spec.is_hic else None,
-        "restriction": spec.restriction if spec.is_hic else None,
+        # None when left to hicstuff, which infers the enzymes (the section
+        # hicstuff's enzyme says which)
+        "restriction": (spec.restriction or None) if spec.is_hic else None,
         "binning": spec.binning if spec.is_hic else None,
         "as_single_end": spec.as_single_end if spec.mode == TinyMapperMode.shotgun else None,
     }
@@ -629,6 +631,9 @@ def hic_sections(run: Run) -> tuple[dict[str, object], dict[str, object]]:
     }
     hicstuff = {
         "version": sections.get("report", {}).get("hicstuff_version"),
+        # What the run cut the genome with: --restriction, or the enzymes
+        # hicstuff inferred from the reads (or its chunk size, without any)
+        "enzyme": sections.get("run", {}).get("enzyme"),
         "read_pairs": number(pairs, "read_pairs"),
         "mapped_pairs": number(pairs, "mapped_pairs"),
         "final_pairs": final_pairs,

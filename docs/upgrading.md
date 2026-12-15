@@ -5,6 +5,17 @@ lists every change.
 
 ## Unreleased
 
+### hicstuff finds the restriction enzymes of a Hi-C run
+
+Without `--restriction`, a Hi-C run gives hicstuff no `--enzyme`, and hicstuff
+infers the enzymes from the reads, where tinymapper gave it `HpaII,HinfI`
+(`DpnII,HinfI` before 0.14.21). It needs hicstuff 4.2.0 or newer, which the
+conda environment holds; with an older one, such a run stops before it
+starts. To map as before, give the enzymes: `--restriction HpaII,HinfI`. When
+no enzyme stands out in the reads, hicstuff stops a run that filters its
+pairs, the default, and asks for them: give them with `--restriction`
+([Restriction enzymes](guides/hic.md#restriction-enzymes)).
+
 ### hicstuff 4.3.0, for MNase-seq and Micro-C
 
 A paired-end MNase-seq run calls its nucleosomes with `hicstuff nucleosomes`,

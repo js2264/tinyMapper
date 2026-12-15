@@ -105,6 +105,24 @@ def test_calibration_without_input_cli_error(runner):
     assert result.exit_code != 0
 
 
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        (["--restriction", "DpnII"], "not with --restriction DpnII"),
+        (["--hicstuff", "--mapping 5spm -e DpnII"], "not with --hicstuff's --enzyme DpnII"),
+    ],
+)
+def test_micro_c_maps_with_mnase_alone(runner, options, message):
+    """-m MicroC runs hicstuff with --enzyme mnase, and refuses another enzyme,
+    given to --restriction or in --hicstuff, before the run starts."""
+    result = runner.invoke(
+        cli, ["-m", "MicroC", "-s", "/reads/JS001", "-g", "/g/W303/W303", *options]
+    )
+    assert result.exit_code == 1
+    assert "-m MicroC maps a library digested with MNase" in result.output
+    assert message in result.output
+
+
 def test_dry_run_flag_accepted(runner):
     """--dry-run should be accepted (pipeline still fails on missing files)."""
     result = runner.invoke(

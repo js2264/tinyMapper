@@ -227,7 +227,7 @@ for Hi-C and Micro-C.
 | `run` | `gsize` | bp (ChIP-seq, ATAC-seq) | |
 | `run` | `extend_reads` | bp | |
 | `run` | `mnase_sizes` | bp, the smallest and the largest (MNase-seq) | |
-| `run` | `hicstuff`, `restriction`, `binning` | hicstuff's options, the enzymes, bp (Hi-C, Micro-C, whose restriction is `mnase`) | |
+| `run` | `hicstuff`, `restriction`, `binning` | hicstuff's options, `--restriction`'s enzymes, `NA` when hicstuff inferred them, bp (Hi-C, Micro-C, whose restriction is `mnase`) | |
 | `run` | `as_single_end` | `true` or `false` (shotgun) | |
 | `commands` | `tinymapper` | the command line of the run | |
 | `reads` | `paired` | `true` for pairs | |
@@ -257,6 +257,7 @@ for Hi-C and Micro-C.
 | `strands` | `forward`, `reverse` | kept reads on each strand, as the stranded tracks split them | |
 | `strands` | `forward_pct` | % of both | |
 | `hicstuff` | `version` | the hicstuff that wrote its report | |
+| `hicstuff` | `enzyme` | the enzymes hicstuff cut the genome with, as its report says: `--restriction`'s, or those it inferred from the reads; a chunk size, `5000`, when none stood out | |
 | `hicstuff` | `read_pairs`, `mapped_pairs`, `final_pairs` | pairs sequenced, with both reads mapped, kept | |
 | `hicstuff` | `trans_ratio` | the share of the kept pairs between two chromosomes, from 0 to 1 | |
 | `hicstuff` | `report` | hicstuff's report, relative to the output directory | |
