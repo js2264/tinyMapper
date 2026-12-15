@@ -19,6 +19,7 @@ came without notes: their sections are summed up from the history.
   ([Restriction enzymes](guides/hic.md#restriction-enzymes)). 0.14.21 had
   changed the default from `DpnII,HinfI` to `HpaII,HinfI` without saying so
   ([abd5c9a](https://github.com/js2264/tinyMapper/commit/abd5c9a)).
+  ([#13](https://github.com/js2264/tinyMapper/pull/13))
 - **A paired-end MNase-seq run calls its nucleosomes with hicstuff, which it
   needs, 4.3.0 or newer,** as do Micro-C runs: the conda environment installs
   hicstuff 4.3.0. With an older hicstuff, or none, such a run stops before it
@@ -31,10 +32,12 @@ came without notes: their sections are summed up from the history.
   after its first records, as `tinyMapper.sh` did before 0.14.21:
   `samtools: /…/bin/samtools (version 1.21)`. A dry run names their paths
   alone ([Logs](formats.md#logs)).
+  ([#13](https://github.com/js2264/tinyMapper/pull/13))
 - **The report of a Hi-C run names the enzymes hicstuff cut the genome
   with,** `enzyme` in its section `hicstuff`, and on its page: those of
   `--restriction`, or those hicstuff inferred from the reads. The section
   `run` has `restriction` `NA` when it was left out.
+  ([#13](https://github.com/js2264/tinyMapper/pull/13))
 - **`-m MicroC`, for Micro-C libraries:** a Hi-C run whose restriction is
   `mnase`, which runs `hicstuff pipeline --enzyme mnase` with `--hicstuff`'s
   default but `--filter`, which hicstuff refuses with MNase. hicstuff shifts
@@ -43,7 +46,8 @@ came without notes: their sections are summed up from the history.
   --nucleosome-shift auto'` measures the shift on the library instead.
   `--restriction` takes `mnase` alone with it, and so does `--hicstuff`'s own
   `--enzyme` ([Micro-C](guides/microc.md)).
-  ([#12](https://github.com/js2264/tinyMapper/pull/12))
+  ([#12](https://github.com/js2264/tinyMapper/pull/12),
+  [#13](https://github.com/js2264/tinyMapper/pull/13))
 - **The nucleosomes of an MNase-seq run,** called by `hicstuff nucleosomes`
   on the fragments of `--MNaseSizes`, after the three tracks:
   `tracks/<sample>/…^filtered^<min>-<max>^<hash>.nucleosomes.bed`, BED6+4,
