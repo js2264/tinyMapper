@@ -7,6 +7,8 @@ came without notes: their sections are summed up from the history.
 
 ## Unreleased
 
+## [0.15.2] - 2026-12-16
+
 ### Breaking changes
 
 - **A Hi-C run without `--restriction` has hicstuff infer the restriction
