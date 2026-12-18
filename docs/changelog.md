@@ -7,6 +7,10 @@ came without notes: their sections are summed up from the history.
 
 ## Unreleased
 
+## [0.16.0] - 2026-12-16 [YANKED]
+
+Published by mistake, and yanked from PyPI. 0.15.2 has its changes.
+
 ## [0.15.2] - 2026-12-16
 
 ### Breaking changes
