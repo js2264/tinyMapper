@@ -157,6 +157,33 @@ def test_keepintermediate_flag_accepted(runner):
     assert result.exit_code != 2
 
 
+def test_umi_flag_accepted(runner):
+    result = runner.invoke(
+        cli,
+        ["--mode", "chip", "--sample", "/nonexistent", "--genome", "/nonexistent", "--umi"],
+    )
+    assert result.exit_code != 2
+    assert "--umi" in runner.invoke(cli, ["--help"]).output
+
+
+def test_umi_is_refused_with_duplicates(runner):
+    result = runner.invoke(
+        cli,
+        [
+            "--mode",
+            "chip",
+            "--sample",
+            "/nonexistent",
+            "--genome",
+            "/nonexistent",
+            "--umi",
+            "--duplicates",
+        ],
+    )
+    assert result.exit_code == 1
+    assert "--umi removes the duplicates by UMI, and --duplicates keeps them" in result.output
+
+
 def test_duplicates_flag_accepted(runner):
     result = runner.invoke(
         cli,

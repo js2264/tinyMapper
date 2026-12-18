@@ -34,6 +34,11 @@ restriction enzymes the library was digested with in its reads;
    per million (CPM), by bedtools and bedGraphToBigWig.
 5. A `.hic` contact map, by juicer_tools, when it is on the `PATH`.
 
+With `--umi`, for a library whose read names end with a UMI, hicstuff
+removes the duplicate pairs by UMI (`hicstuff pipeline --umi`, a hicstuff
+newer than 4.3.0), and the coverage track's duplicates, reads at the same
+position, are told by UMI too ([UMIs](../concepts.md#umis)).
+
 ### Mapping
 
 Since 0.15.0, hicstuff maps in its mode 5spm, `bwa mem -5SPM`, which needs

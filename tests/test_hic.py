@@ -4,12 +4,13 @@ the genome's bwa index, and hicstuff's temporary directory."""
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from tinymapper.models import HICSTUFF_OPTS, JobSpec
+from tinymapper.models import HICSTUFF_OPTS, HICSTUFF_OPTS_NO_SITES, JobSpec
 from tinymapper.modes.hic import (
     BWA_INDEX,
     _hicstuff_logs,
@@ -26,6 +27,7 @@ from tinymapper.modes.hic import (
     hicstuff_nucleosomes,
     hicstuff_options,
     hicstuff_pairs,
+    hicstuff_umi,
     hicstuff_version,
     remove_hicstuff_tmp,
     require_nucleosomes,
@@ -121,13 +123,19 @@ def test_hicstuff_s_balancing_arguments_win_over_balance(options, caplog):
 @pytest.fixture
 def hicstuff_on_path(tmp_path, monkeypatch):
     """Put a hicstuff that prints the given text as its version on the PATH,
-    and that has the command nucleosomes, or not."""
+    that has the command nucleosomes, or not, and whose pipeline has --umi, or
+    not."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
 
-    def install(text, nucleosomes=True):
+    def install(text, nucleosomes=True, umi=False):
         script = bin_dir / "hicstuff"
         missing = "" if nucleosomes else 'if [ "$1" = nucleosomes ]; then exit 2; fi\n'
+        if umi:
+            missing += (
+                'if [ "$1" = pipeline ]; then echo "  -D, --duplicates  Filter PCR duplicates."; '
+                'echo "  --umi  Filter PCR duplicates by UMI (sets -D)."; exit 0; fi\n'
+            )
         script.write_text(f"#!/bin/sh\n{missing}echo '{text}'\n")
         script.chmod(0o755)
 
@@ -265,10 +273,71 @@ def test_hicstuff_s_temporary_directory_is_removed(hic):
         # hicstuff's -d is --distance-law, not --duplicates
         ("-m 5spm -d", "valid_idx"),
         ("--mapping 5spm --plot --no-cleanup", "valid_idx"),
+        # --umi sets --duplicates
+        ("--mapping 5spm --umi", "valid_idx_pcrfree"),
+        ("--mapping 5spm --filter --umi", "valid_idx_pcrfree"),
     ],
 )
 def test_the_final_pairs_of_hicstuff_s_options(options, pairs):
     assert hicstuff_pairs(options) == pairs
+
+
+def test_umi_is_given_to_hicstuff_once():
+    """--umi adds --umi to hicstuff's options, unless --hicstuff gives it;
+    a Micro-C run keeps its default without --filter."""
+    assert "--umi" not in shlex.split(hicstuff_options(_spec()))
+    assert hicstuff_options(_spec(umi=True)) == f"{HICSTUFF_OPTS} --umi"
+    given = "--mapping 5spm --umi --plot --no-cleanup"
+    assert hicstuff_options(_spec(umi=True, hicstuff_opts=given)) == given
+    assert hicstuff_options(_spec("microc", umi=True)) == f"{HICSTUFF_OPTS_NO_SITES} --umi"
+
+
+def test_a_hicstuff_without_umi_cannot_remove_duplicates_by_umi(hicstuff_on_path):
+    """hicstuff 4.3.0 and older have no --umi; a hicstuff of its default
+    branch that has it, whatever its version, removes the duplicates by UMI."""
+    spec = _spec(umi=True, restriction="DpnII")
+    hicstuff_on_path("hicstuff, version 4.3.0")
+    assert hicstuff_umi() is False
+    with pytest.raises(
+        RuntimeError,
+        match=r"hicstuff 4\.3\.0 cannot remove the PCR duplicates of a Hi-C run by UMI: its "
+        r"pipeline has no --umi",
+    ):
+        check_hicstuff(spec)
+    # Neither a dry run nor a run without --umi is refused
+    check_hicstuff(spec.model_copy(update={"dry_run": True}))
+    check_hicstuff(_spec(restriction="DpnII"))
+    hicstuff_on_path("hicstuff, version 4.3.0", umi=True)
+    assert hicstuff_umi() is True
+    check_hicstuff(spec)
+
+
+def test_hicstuff_s_help_in_colour_has_its_umi(tmp_path, monkeypatch):
+    """rich-click colours hicstuff's help when FORCE_COLOR is set: its --umi
+    is found all the same."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    script = bin_dir / "hicstuff"
+    script.write_text(
+        "#!/bin/sh\nprintf '\\033[1;36m--umi\\033[0m  \\033[1mFilter\\033[0m PCR duplicates by UMI\\n'\n"
+    )
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+    assert "\x1b[1;36m--umi" in subprocess.run(["hicstuff"], capture_output=True, text=True).stdout
+    assert hicstuff_umi() is True
+
+
+def test_no_hicstuff_tells_no_umi(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert hicstuff_umi() is None
+
+
+def test_a_hicstuff_whose_pipeline_fails_tells_no_umi(monkeypatch):
+    def failing(command, **kwargs):
+        return subprocess.CompletedProcess(command, 1, stdout="", stderr="Traceback")
+
+    monkeypatch.setattr(subprocess, "run", failing)
+    assert hicstuff_umi() is None
 
 
 def _spec(mode="hic", **kwargs):

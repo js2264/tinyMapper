@@ -2,7 +2,7 @@
 
 Supports paired-end and single-end reads.
 Duplicates are flagged in the BAM, not removed, and left out of the tracks
-(unless --duplicates).
+(unless --duplicates); with --umi, they are told by UMI too.
 Produces:
   - unstranded CPM BigWig
   - forward-strand CPM BigWig
@@ -94,7 +94,8 @@ def _sort_bam(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
         cmd = (
             f"samtools fixmate {so} -m {bam} - "
             f"| samtools sort {so} -T {bam}_sorting - "
-            f"| samtools markdup {so} -f {stats} --output-fmt-option level=9 - {filtered}"
+            f"| samtools markdup {so} {spec.markdup_umi_option}-f {stats} "
+            f"--output-fmt-option level=9 - {filtered}"
         )
     run_cmd(cmd, log_file, spec.dry_run)
     run_cmd(f"samtools index -@ {spec.threads} {filtered}", log_file, spec.dry_run)

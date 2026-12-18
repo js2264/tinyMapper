@@ -265,6 +265,7 @@ def spec_from_header(header: dict[str, str], outdir: Path) -> JobSpec:
         "output": outdir,
         "hash": header["hash"],
         "keep_duplicates": flag("duplicates"),
+        "umi": flag("umi"),
         "as_single_end": flag("as-single-end"),
         "keep_intermediate": flag("keepIntermediate"),
     }
@@ -547,6 +548,7 @@ def run_section(run: Run) -> dict[str, object]:
         "calibration": spec.calibration or None,
         "threads": spec.threads,
         "duplicates_kept": spec.keep_duplicates,
+        "umi": spec.umi,
         "alignment": spec.alignment or None,
         "filter": spec.filter_opts or None,
         "blacklist": spec.blacklist or None,
