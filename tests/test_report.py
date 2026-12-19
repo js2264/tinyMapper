@@ -135,6 +135,22 @@ def test_spec_from_header():
     assert atac_se.extend_reads_len == 500
 
 
+def test_the_report_says_whether_duplicates_were_told_by_umi(tmp_path):
+    """The run's header has umi, which the section run gives: false in the
+    logs of the runs before --umi, which have none."""
+    assert "umi" not in read_header(_log("testChIP"))
+    assert spec_from_header(read_header(_log("testChIP")), RUN).umi is False
+    run = tmp_path / "run"
+    shutil.copytree(RUN, run)
+    (log,) = (run / "logs").glob("testChIP.tinymapper_*.log")
+    log.write_text(
+        log.read_text().replace("## duplicates: false\n", "## duplicates: false\n## umi: true\n")
+    )
+    assert spec_from_header(read_header(log), run).umi is True
+    write_reports(run, sample="testChIP", report_dir=tmp_path / "reports")
+    assert _sections(tmp_path / "reports", "testChIP")["run"]["umi"] == "true"
+
+
 def test_spec_from_header_needs_a_tinymapper_log(tmp_path):
     with pytest.raises(ValueError, match="no mode"):
         spec_from_header({"sample": "reads/JS001"}, tmp_path)

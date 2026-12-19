@@ -46,6 +46,7 @@ click.rich_click.OPTION_GROUPS = {
                 "--blacklist",
                 "--gsize",
                 "--duplicates",
+                "--umi",
                 "--extend-reads",
             ],
         },
@@ -183,6 +184,19 @@ click.rich_click.OPTION_GROUPS = {
     help="Keep duplicate reads (default: remove duplicates).",
 )
 @click.option(
+    "--umi",
+    is_flag=True,
+    default=False,
+    help=(
+        "Tell duplicates by UMI, then remove or flag them as without it: reads at the same "
+        "coordinates are duplicates only if their names end with the same UMI, @<read>_<UMI> "
+        "(umi_tools extract, autobcl2fastq) or @<read>:<UMI>, the 8th field of an Illumina "
+        "name (BCL Convert); macs3 then keeps every read left.  The first read of each FASTQ "
+        "file must carry one.  Hi-C and Micro-C pass --umi to hicstuff (newer than 4.3.0).  "
+        "Not with --duplicates."
+    ),
+)
+@click.option(
     "-e",
     "--extend-reads",
     "extend_reads_len",
@@ -287,6 +301,7 @@ def cli(
     blacklist: str,
     gsize: str,
     duplicates: bool,
+    umi: bool,
     extend_reads_len: int | None,
     hicstuff_opts: str,
     restriction: str,
@@ -332,6 +347,7 @@ def cli(
             blacklist=blacklist,
             gsize=gsize,
             keep_duplicates=duplicates,
+            umi=umi,
             extend_reads_len=extend_reads_len,
             as_single_end=as_single_end,
             hicstuff_opts=hicstuff_opts,

@@ -7,6 +7,24 @@ came without notes: their sections are summed up from the history.
 
 ## Unreleased
 
+### Added
+
+- `--umi` tells the duplicates by UMI, for libraries whose read names end
+  with one: `@<read>_<UMI>`, as umi_tools extract and autobcl2fastq write it,
+  or `@<read>:<UMI>`, the 8th field of an Illumina name, as BCL Convert writes
+  it, dual UMIs joined by `+`. Reads at the same coordinates, and for pairs
+  with the same mate, are duplicates only if they carry the same UMI: every
+  `samtools markdup` of a run reads it (`--barcode-rgx`), and the duplicates
+  are removed or flagged as without `--umi`, in every mode. macs3 then keeps
+  every read left (`--keep-dup all`), from copies of single-end BAMs without
+  their flagged duplicates. A Hi-C or Micro-C run gives `--umi` to hicstuff
+  pipeline, which needs a hicstuff newer than 4.3.0: an older one stops the
+  run before it starts. The run checks that the first read of each FASTQ file,
+  the input's too, carries a UMI (before any `/` for RNA-seq, where STAR cuts
+  read names), and stops before it maps anything otherwise. Refused with
+  `--duplicates`. The log's header has `umi`, and the report's section `run`
+  the key `umi` ([UMIs](concepts.md#umis)).
+
 ## [0.16.0] - 2026-12-16 [YANKED]
 
 Published by mistake, and yanked from PyPI. 0.15.2 has its changes.

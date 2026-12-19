@@ -22,6 +22,7 @@ with the numbers of its mode; and MultiQC merges the samples' rows.
 
 from __future__ import annotations
 
+import collections
 import csv
 import os
 import re
@@ -543,6 +544,218 @@ def test_microc():
         )
     assert not list(output.glob("testHiC^*.nucleosome*"))
     assert not list(output.glob("testHiC^*.mcool"))
+
+
+# ---------------------------------------------------------------------------
+# --umi
+# ---------------------------------------------------------------------------
+
+
+def _umi_reads(
+    source: Path, dest: Path, n_pairs: int, single: bool = False
+) -> dict[str, list[tuple[str, str]]]:
+    """Write <dest>_R1.fq.gz and <dest>_R2.fq.gz (R1 alone, single): the first
+    n_pairs read pairs (reads) of source's FASTQ files (<source>.fastq.gz,
+    single), each read pair's name ending with a random UMI,
+    as autobcl2fastq writes them (@<read>_<UMI> <comment>), and after a tenth
+    of them a copy with their UMI, a PCR duplicate (<read>.pcr_<UMI>), and
+    after another tenth a copy with another UMI, another molecule at the same
+    place (<read>.other_<UMI>). Returns the names of the copies, each with its
+    read pair's, by kind."""
+    import gzip
+    import random
+
+    rng = random.Random(2026)
+
+    def draw() -> str:
+        return "".join(rng.choices("ACGT", k=9))
+
+    mates = (1,) if single else (1, 2)
+    records = {}
+    for mate in mates:
+        pattern = f"{source.name}.f*q.gz" if single else f"{source.name}_R{mate}.f*q.gz"
+        (path,) = source.parent.glob(pattern)
+        with gzip.open(path, "rt") as handle:
+            lines = [line for _, line in zip(range(4 * n_pairs), handle, strict=False)]
+        records[mate] = [lines[k : k + 4] for k in range(0, len(lines), 4)]
+    copies: dict[str, list[tuple[str, str]]] = {"pcr": [], "other": []}
+    outputs = {mate: [] for mate in mates}
+    for k in range(len(records[1])):
+        read = records[1][k][0][1:].split(maxsplit=1)[0]
+        umi = draw()
+        named = {f"{read}_{umi}": umi}
+        if k % 10 == 0:
+            named[f"{read}.pcr_{umi}"] = umi
+            copies["pcr"].append((f"{read}.pcr_{umi}", f"{read}_{umi}"))
+        elif k % 10 == 5:
+            other = draw()
+            while other == umi:
+                other = draw()
+            named[f"{read}.other_{other}"] = other
+            copies["other"].append((f"{read}.other_{other}", f"{read}_{umi}"))
+        for mate in mates:
+            _, sequence, plus, quality = records[mate][k]
+            mate_comment = records[mate][k][0].split(maxsplit=1)[1]
+            for name in named:
+                outputs[mate].append(f"@{name} {mate_comment}{sequence}{plus}{quality}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    for mate, lines in outputs.items():
+        with gzip.open(f"{dest}_R{mate}.fq.gz", "wt") as handle:
+            handle.writelines(lines)
+    return copies
+
+
+def _bam_names(output_dir: Path, sample: str) -> set[str]:
+    """The read names of a run's filtered BAM."""
+    (bam,) = (output_dir / "bam" / "genome" / sample).glob(f"{sample}^mapped_*^filtered^*.bam")
+    return {record[0] for record in _records(bam)}
+
+
+def _markdup_duplicates(output_dir: Path, sample: str) -> int:
+    text = (output_dir / "stats" / sample / f"{sample}.markdup.txt").read_text()
+    return int(re.search(r"^DUPLICATE TOTAL: (\d+)$", text, re.MULTILINE)[1])
+
+
+@requires_env
+def test_umi_tells_duplicates_by_umi():
+    """Reads whose names end with a UMI, mapped with --umi and without:
+    samtools markdup removes a PCR duplicate, which carries the UMI of its read
+    pair, or its read pair, either way; with --umi, it keeps a read pair at
+    the same place with another UMI, which it removes without."""
+    reads = TESTS_RESULTS_DIR / "umi_reads" / "testUMI"
+    copies = _umi_reads(TESTS_DIR / "testShotgun", reads, 20000)
+    names = {}
+    for name, extra in (("umi", ["--umi"]), ("coordinates", [])):
+        output = TESTS_RESULTS_DIR / f"shotgun_{name}"
+        result = _run(
+            ["-m", "shotgun", "-s", str(reads), "-g", _genome("R64-1-1/R64-1-1"), *extra],
+            output,
+        )
+        assert result.returncode == 0, f"shotgun ({name}) failed"
+        sections = _check_run(output, "testUMI", "shotgun")
+        assert sections["run"]["umi"] == ("true" if extra else "false")
+        names[name] = _bam_names(output, "testUMI")
+    # The copies and their read pairs that a run kept: one, or both. A read
+    # pair and its copy are duplicates where their mates align alike, which
+    # bwa-mem2 does but for the mates it places at random among equal hits:
+    # proportions, of the read pairs the runs kept
+    kept = {}
+    for kind in ("pcr", "other"):
+        present = [
+            set(pair) for pair in copies[kind] if set(pair) & (names["umi"] | names["coordinates"])
+        ]
+        assert len(present) > len(copies[kind]) / 4
+        for run, run_names in names.items():
+            counts = collections.Counter(len(run_names & pair) for pair in present)
+            kept[run, kind] = {k: counts[k] / len(present) for k in (0, 1, 2)}
+    # By UMI, one of a read pair and its PCR duplicate, and both of a read
+    # pair and another molecule at its place; by coordinates, one at most
+    assert kept["umi", "pcr"][1] > 0.95
+    assert kept["umi", "other"][2] > 0.95
+    assert kept["coordinates", "pcr"][2] < 0.05
+    assert kept["coordinates", "other"][2] < 0.05
+    assert len(names["umi"]) > len(names["coordinates"])
+    duplicates = {
+        name: _markdup_duplicates(TESTS_RESULTS_DIR / f"shotgun_{name}", "testUMI")
+        for name in names
+    }
+    assert 0 < duplicates["umi"] < duplicates["coordinates"]
+
+
+@requires_env
+def test_umi_needs_reads_that_carry_one():
+    """--umi with reads that carry no UMI stops the run before it maps
+    anything, naming the FASTQ file."""
+    output = TESTS_RESULTS_DIR / "shotgun_umi_without"
+    result = _run(
+        ["-m", "shotgun", "-s", _sample("testShotgun"), "-g", _genome("R64-1-1/R64-1-1"), "--umi"],
+        output,
+    )
+    assert result.returncode == 1
+    log = _newest_log(output, "testShotgun").read_text()
+    assert "testShotgun_R1.fastq.gz carry none: its first read is named NS500150:" in log
+    assert "[EXEC]" not in log
+    assert not list((output / "bam").rglob("*.bam"))
+
+
+@requires_env
+@pytest.mark.parametrize(
+    ("mode", "source", "single", "extra"),
+    [("ATAC", "testATAC_se", True, ["--extend-reads", "500"]), ("ChIP", "testChIP", False, [])],
+    ids=["single-end", "paired-end"],
+)
+def test_umi_peaks(mode, source, single, extra):
+    """With --umi, macs3 keeps every read that markdup left (--keep-dup all):
+    of single-end reads, from copies without their flagged duplicates, which
+    go once it is done."""
+    reads = TESTS_RESULTS_DIR / "umi_reads" / f"{source}UMI"
+    _umi_reads(TESTS_DIR / source, reads, 100000, single=single)
+    output = TESTS_RESULTS_DIR / f"{source}_umi"
+    result = _run(
+        ["-m", mode, "-s", str(reads), "-g", _genome("R64-1-1/R64-1-1"), "--umi", *extra],
+        output,
+    )
+    assert result.returncode == 0, f"{mode} (--umi) failed"
+    sections = _check_run(output, reads.name, mode)
+    assert sections["run"]["umi"] == "true"
+    assert int(sections["peaks"]["peaks"]) > 0
+    log = _newest_log(output, reads.name).read_text()
+    assert re.search(r"\[EXEC\] macs3 callpeak .*--keep-dup all ", log)
+    assert bool(re.search(r"\[EXEC\] samtools view .*-F 0x400 -o \S+\.nodup\.bam ", log)) is single
+    assert not list(output.rglob("*.nodup.bam"))
+
+
+def _hicstuff_has_umi() -> bool:
+    result = subprocess.run(
+        _in_env(["hicstuff", "pipeline", "--help"]), capture_output=True, text=True
+    )
+    return result.returncode == 0 and "--umi" in result.stdout
+
+
+@requires_env
+def test_hic_umi():
+    """A Hi-C run with --umi gives it to hicstuff, which removes the
+    duplicate pairs by UMI (a hicstuff newer than 4.3.0)."""
+    if not _hicstuff_has_umi():
+        pytest.skip("hicstuff pipeline has no --umi: it needs a hicstuff newer than 4.3.0")
+    reads = TESTS_RESULTS_DIR / "umi_reads" / "testHiCUMI"
+    copies = _umi_reads(TESTS_DIR / "testHiC", reads, 50000)
+    output = TESTS_RESULTS_DIR / "hic_umi"
+    result = _run(
+        [
+            "-m",
+            "HiC",
+            "-s",
+            str(reads),
+            "-g",
+            _genome("R64-1-1/R64-1-1"),
+            "--binning",
+            "2000",
+            "--restriction",
+            "DpnII,HinfI",
+            "--umi",
+        ],
+        output,
+    )
+    assert result.returncode == 0, "HiC (--umi) failed"
+    sections = _check_run(output, "testHiCUMI", "HiC")
+    assert sections["run"]["umi"] == "true"
+    log = _newest_log(output, "testHiCUMI").read_text()
+    assert re.search(r"\[EXEC\] hicstuff pipeline .*--umi", log)
+    assert re.search(r"\[EXEC\] .*samtools markdup .*--barcode-rgx", log)
+    (pairs,) = (output / "pairs" / "testHiCUMI").glob("*.valid_idx_pcrfree.pairs.gz")
+    import gzip
+
+    with gzip.open(pairs, "rt") as handle:
+        names = {line.split("\t", 1)[0] for line in handle if not line.startswith("#")}
+    assert names and all(re.search(r"_[ACGT]{9}$", name) for name in names)
+    # Of a read pair and its PCR duplicate, one stays; of a read pair and
+    # another molecule at its coordinates, both
+    for kind, kept in (("pcr", 1), ("other", 2)):
+        present = [set(pair) for pair in copies[kind] if set(pair) & names]
+        assert len(present) > len(copies[kind]) / 4
+        share = sum(len(pair & names) == kept for pair in present) / len(present)
+        assert share > 0.95, (kind, share)
 
 
 @requires_env

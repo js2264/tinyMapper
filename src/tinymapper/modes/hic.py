@@ -6,6 +6,7 @@ Pipeline:
   3. Compute distance law file (``hicstuff distancelaw``)
   4. Write hicstuff's report under the sample's name (``hicstuff report``)
   5. Merge fwd+rev BAMs → sort → markdup → bedtools genomecov → bedGraphToBigWig
+     (markdup by UMI with --umi)
   6. Generate .hic file with juicer_tools (optional, skipped if not installed)
   7. Rename / move output files to canonical paths
   8. Clean up tmp artefacts
@@ -27,6 +28,10 @@ that cuts at no site. hicstuff 4.3.0 and newer shift its map to the dyads of
 its nucleosomes, 73 bp by default, and write the tracks and calls of its
 nucleosomes, which the run moves to ``tracks/<sample>/``. tinymapper passes no
 shift: hicstuff's default is the shift of the map and of the tracks.
+
+With --umi, hicstuff is given --umi too (a hicstuff newer than 4.3.0): it
+removes the PCR duplicates of the pairs by UMI, as samtools markdup removes
+those of the coverage track.
 """
 
 from __future__ import annotations
@@ -98,18 +103,23 @@ def hicstuff_options(spec: JobSpec) -> str:
     """The options of ``hicstuff pipeline`` for a run: --hicstuff's, but the
     default without --filter for a restriction that cuts at no site (mnase,
     dnase or a chunk size, as a Micro-C run's), which hicstuff refuses (see
-    check_hicstuff), as JobSpec makes it."""
-    if spec.hicstuff_opts == HICSTUFF_OPTS and cuts_at_no_site(spec.restriction):
-        return HICSTUFF_OPTS_NO_SITES
-    return spec.hicstuff_opts
+    check_hicstuff), as JobSpec makes it; and --umi with --umi, which removes
+    the PCR duplicates by UMI, unless --hicstuff's own give it."""
+    options = spec.hicstuff_opts
+    if options == HICSTUFF_OPTS and cuts_at_no_site(spec.restriction):
+        options = HICSTUFF_OPTS_NO_SITES
+    if spec.umi and "--umi" not in shlex.split(options):
+        options = f"{options} --umi"
+    return options
 
 
 def hicstuff_pairs(hicstuff_opts: str) -> str:
     """The final pairs of ``hicstuff pipeline`` with these options:
-    valid_idx_pcrfree after --duplicates (-D), else valid_idx_filtered after
-    --filter (-f), else valid_idx. hicstuff's -d is --distance-law."""
+    valid_idx_pcrfree after --duplicates (-D) or --umi, which sets it, else
+    valid_idx_filtered after --filter (-f), else valid_idx. hicstuff's -d is
+    --distance-law."""
     tokens = shlex.split(hicstuff_opts)
-    if "--duplicates" in tokens or "-D" in tokens:
+    if "--duplicates" in tokens or "-D" in tokens or "--umi" in tokens:
         return "valid_idx_pcrfree"
     if "--filter" in tokens or "-f" in tokens:
         return "valid_idx_filtered"
@@ -202,6 +212,30 @@ def hicstuff_nucleosomes() -> bool | None:
     return result.returncode == 0
 
 
+#: An escape sequence of a terminal (ECMA-48 CSI): the colours and styles that
+#: rich-click writes in hicstuff's help when FORCE_COLOR or TTY_COMPATIBLE is
+#: set.
+_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+
+
+def hicstuff_umi() -> bool | None:
+    """Whether the hicstuff on the PATH removes PCR duplicates by UMI: its
+    pipeline's help has --umi, which hicstuff releases after 4.3.0 add, and a
+    hicstuff installed from its default branch has before its version says so
+    (hicstuff 4.3.0 answers ``hicstuff pipeline --umi --help`` too). None if
+    no hicstuff answers."""
+    try:
+        result = subprocess.run(
+            ["hicstuff", "pipeline", "--help"], capture_output=True, text=True, timeout=300
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    text = _ESCAPE.sub("", result.stdout)
+    return re.search(r"(?<![\w-])--umi(?![\w-])", text) is not None
+
+
 def _no_nucleosomes(what: str) -> str:
     """Why a hicstuff without the command nucleosomes cannot do what."""
     version = hicstuff_version()
@@ -221,8 +255,8 @@ def check_hicstuff(spec: JobSpec) -> None:
     nucleosomes (it has no command nucleosomes); no enzyme, the default, with
     one older than 4.2.0, which would cut the genome into chunks instead of
     inferring the enzymes from the reads; mapping mode 5spm, the default, with
-    one older than 4.1.0. A dry run, which runs no hicstuff, has its hicstuff
-    not checked."""
+    one older than 4.1.0; --umi with one whose pipeline has no --umi (4.3.0 and
+    older). A dry run, which runs no hicstuff, has its hicstuff not checked."""
     enzyme = hicstuff_enzyme(spec) or ""
     if cuts_at_no_site(enzyme) and _filters(hicstuff_options(spec)):
         raise RuntimeError(
@@ -231,6 +265,14 @@ def check_hicstuff(spec: JobSpec) -> None:
         )
     if spec.dry_run:
         return
+    if "--umi" in shlex.split(hicstuff_options(spec)) and hicstuff_umi() is False:
+        version = hicstuff_version()
+        found = ".".join(str(part) for part in version) if version else "on the PATH"
+        raise RuntimeError(
+            f"hicstuff {found} cannot remove the PCR duplicates of a Hi-C run by UMI: its "
+            "pipeline has no --umi, which hicstuff releases after 4.3.0 add. Upgrade hicstuff, "
+            "or map without --umi."
+        )
     if enzyme.lower() == MICROC_ENZYME and hicstuff_nucleosomes() is False:
         raise RuntimeError(
             _no_nucleosomes(
@@ -295,7 +337,10 @@ def run(
     log_file: Path,
 ) -> None:
     """Execute the HiC pipeline via hicstuff."""
-    if cuts_at_no_site(spec.restriction) and hicstuff_options(spec) == HICSTUFF_OPTS_NO_SITES:
+    if cuts_at_no_site(spec.restriction) and spec.hicstuff_opts in (
+        HICSTUFF_OPTS,
+        HICSTUFF_OPTS_NO_SITES,
+    ):
         logger.info(
             "hicstuff pipeline runs without --filter, which it refuses with --enzyme %s: %s",
             spec.restriction,
@@ -488,7 +533,7 @@ def _coverage_track(spec: JobSpec, paths: RunPaths, log_file: Path) -> None:
     )
     run_cmd(
         f"samtools sort -@ {spec.threads} -T {tmp}/{prefix}_sorting {merged_bam} "
-        f"| samtools markdup -@ {spec.threads} -r - - > {sorted_bam}",
+        f"| samtools markdup -@ {spec.threads} -r {spec.markdup_umi_option}- - > {sorted_bam}",
         log_file,
         spec.dry_run,
     )

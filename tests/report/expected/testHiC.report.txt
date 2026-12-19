@@ -21,6 +21,7 @@ input            NA
 calibration      NA
 threads          4
 duplicates_kept  false
+umi              false
 alignment        NA
 filter           -f 0x001 -f 0x002 -F 0x004 -F 0x008 -q 10
 blacklist        NA

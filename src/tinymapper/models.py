@@ -13,6 +13,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, field_validator, model_validator
 
+from tinymapper._umi import UMI_REGEX
+
 
 class TinyMapperMode(str, Enum):
     """Supported mapping modes (matches tinyMapper.sh case-sensitive values).
@@ -113,6 +115,7 @@ class JobSpec(BaseModel):
     blacklist: str = ""
     gsize: str = "13000000"
     keep_duplicates: bool = False  # --duplicates flag
+    umi: bool = False  # --umi flag: duplicates by UMI
     keep_intermediate: bool = False  # --keepIntermediate flag
 
     # ---- HiC-specific (HiC and MicroC) ----
@@ -162,6 +165,15 @@ class JobSpec(BaseModel):
     def _check_calibration_requires_input(self) -> JobSpec:
         if self.calibration and not self.input:
             raise ValueError("--calibration requires --input to also be provided")
+        return self
+
+    @model_validator(mode="after")
+    def _check_umi_removes_duplicates(self) -> JobSpec:
+        """--umi removes the duplicates by UMI, which --duplicates keeps."""
+        if self.umi and self.keep_duplicates:
+            raise ValueError(
+                "--umi removes the duplicates by UMI, and --duplicates keeps them: give one of them"
+            )
         return self
 
     @model_validator(mode="after")
@@ -239,6 +251,13 @@ class JobSpec(BaseModel):
         return "" if self.keep_duplicates else "-r"
 
     @property
+    def markdup_umi_option(self) -> str:
+        """samtools markdup's option that tells duplicates by UMI with --umi:
+        reads at the same coordinates are duplicates only if their names end
+        with the same UMI (tinymapper._umi). Empty without --umi."""
+        return f"--barcode-rgx {shlex.quote(UMI_REGEX)} " if self.umi else ""
+
+    @property
     def exclude_duplicates_flag(self) -> str:
         """deepTools option skipping reads flagged as duplicates (empty when keeping dups).
 
@@ -303,6 +322,8 @@ class JobSpec(BaseModel):
             args += ["--gsize", self.gsize]
         if self.keep_duplicates:
             args.append("--duplicates")
+        if self.umi:
+            args.append("--umi")
         if self.keep_intermediate:
             args.append("--keepIntermediate")
         if self.is_hic:

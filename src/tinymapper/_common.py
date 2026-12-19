@@ -115,17 +115,19 @@ def filter_bam_paired(
 ) -> None:
     """fixmate → sort → markdup → view (filter) → sort → BAM, then index.
 
+    With --umi, markdup tells duplicates by UMI too (``spec.markdup_umi_option``).
     markdup_stats: where samtools markdup writes its statistics, if anywhere.
     """
     _ensure_parent(out_bam)
     so = spec.samtools_thread_opts
     rd = spec.remove_duplicates_flag
     fo = spec.filter_opts
+    umi = spec.markdup_umi_option
     stats = _markdup_stats_option(markdup_stats)
     cmd = (
         f"samtools fixmate {so} -m {in_sam} - "
         f"| samtools sort {so} -T {in_sam}_sorting - "
-        f"| samtools markdup {so} {rd} {stats}- - "
+        f"| samtools markdup {so} {rd} {umi}{stats}- - "
         f"| samtools view {so} {fo} -1 -b - "
         f"| samtools sort --write-index {so} -l 9 -T {in_sam}_sorting2 -o {out_bam}"
     )
@@ -145,13 +147,15 @@ def filter_bam_single(
     Duplicates among the reads passing the filter are only flagged (0x400), not
     removed: the BAM and the reads macs3 sees are unchanged, and the track steps
     skip flagged reads (``spec.exclude_duplicates_flag``).  Not run with --duplicates.
+    With --umi, markdup tells duplicates by UMI too (``spec.markdup_umi_option``).
     markdup_stats: where samtools markdup writes its statistics, if anywhere.
     """
     _ensure_parent(out_bam)
     so = spec.samtools_thread_opts
     fo = filter_opts
+    umi = spec.markdup_umi_option
     stats = _markdup_stats_option(None if spec.keep_duplicates else markdup_stats)
-    markdup = "" if spec.keep_duplicates else f"| samtools markdup {so} {stats}- - "
+    markdup = "" if spec.keep_duplicates else f"| samtools markdup {so} {umi}{stats}- - "
     cmd = (
         f"samtools sort {so} -T {in_sam}_sorting {in_sam} "
         f"| samtools view {so} {fo} -1 -b - "
@@ -283,20 +287,48 @@ def call_peaks(
     input_bam: Path | None = None,
     paired: bool = True,
 ) -> None:
-    """macs3 callpeak.  Uses BAMPE for paired-end data, BAM for single-end."""
+    """macs3 callpeak.  Uses BAMPE for paired-end data, BAM for single-end.
+
+    MACS3 keeps one read, or one pair, at each position (--keep-dup 1): it
+    takes duplicates by their coordinates, and reads those samtools flagged.
+    With --umi, it keeps them all (--keep-dup all) from BAMs without their
+    duplicates by UMI, as MACS3 asks of duplicates another tool tells: the
+    paired-end BAMs, from which samtools markdup removed them; copies of the
+    single-end ones, in which it flagged them (``samtools view -F 0x400``),
+    removed once the peaks are called.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
+    copies: list[Path] = []
+    if spec.umi and not paired:
+        sample_bam = _without_duplicates(spec, sample_bam, log_file)
+        copies.append(sample_bam)
+        if input_bam:
+            input_bam = _without_duplicates(spec, input_bam, log_file)
+            copies.append(input_bam)
     ctrl = f"-c {input_bam} " if input_bam else ""
     fmt = "BAMPE" if paired else "BAM"
+    keep = "--keep-dup all " if spec.umi else ""
     cmd = (
         f"macs3 callpeak "
         f"-t {sample_bam} "
         f"{ctrl}"
         f"--format {fmt} "
         f"--gsize {spec.gsize} "
+        f"{keep}"
         f"--outdir {out_dir} "
         f"--name {peak_name}"
     )
     run_cmd(cmd, log_file, spec.dry_run)
+    if copies:
+        run_cmd(f"rm -f {' '.join(str(copy) for copy in copies)}", log_file, spec.dry_run)
+
+
+def _without_duplicates(spec: JobSpec, bam: Path, log_file: Path) -> Path:
+    """A copy of a BAM without the reads flagged as duplicates (0x400),
+    beside it: ``<name>.nodup.bam``."""
+    copy = bam.with_suffix(".nodup.bam")
+    run_cmd(f"samtools view -@ {spec.threads} -b -F 0x400 -o {copy} {bam}", log_file, spec.dry_run)
+    return copy
 
 
 # ------------------------------------------------------------------ #
