@@ -301,7 +301,7 @@ def test_a_hicstuff_without_umi_cannot_remove_duplicates_by_umi(hicstuff_on_path
     with pytest.raises(
         RuntimeError,
         match=r"hicstuff 4\.3\.0 cannot remove the PCR duplicates of a Hi-C run by UMI: its "
-        r"pipeline has no --umi",
+        r"pipeline has no --umi, which hicstuff 4\.4\.0 added",
     ):
         check_hicstuff(spec)
     # Neither a dry run nor a run without --umi is refused

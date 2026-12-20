@@ -83,7 +83,7 @@ one read, or one pair, at each position by default, keeps every read that
 remains (`--keep-dup all`): those of the paired-end BAMs, from which samtools
 removed the duplicates, and of copies of the single-end BAMs without them. A
 Hi-C or Micro-C run gives `--umi` to hicstuff, which removes the duplicate
-pairs by UMI (a hicstuff newer than 4.3.0), and the duplicates of its
+pairs by UMI (hicstuff 4.4.0 or newer), and the duplicates of its
 coverage track, reads at the same position, are told by UMI too.
 
 Before it maps anything, the run checks that the first read of each FASTQ

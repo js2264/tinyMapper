@@ -29,7 +29,7 @@ its nucleosomes, 73 bp by default, and write the tracks and calls of its
 nucleosomes, which the run moves to ``tracks/<sample>/``. tinymapper passes no
 shift: hicstuff's default is the shift of the map and of the tracks.
 
-With --umi, hicstuff is given --umi too (a hicstuff newer than 4.3.0): it
+With --umi, hicstuff is given --umi too (hicstuff 4.4.0 or newer): it
 removes the PCR duplicates of the pairs by UMI, as samtools markdup removes
 those of the coverage track.
 """
@@ -73,6 +73,10 @@ HICSTUFF_INFERS_ENZYMES = (4, 2, 0)
 #: command tells it, which a hicstuff installed from its default branch has
 #: before its version says so.
 HICSTUFF_NUCLEOSOMES = (4, 3, 0)
+#: The first hicstuff whose pipeline removes the PCR duplicates of the pairs
+#: by UMI (--umi), which tinymapper's --umi gives it: its help tells it, which
+#: a hicstuff installed from its default branch has before its version says so.
+HICSTUFF_UMI = (4, 4, 0)
 #: The nucleosome files hicstuff pipeline writes for a Micro-C run, after its
 #: prefix, and the RunPaths they go to.
 NUCLEOSOME_FILES = {
@@ -220,7 +224,7 @@ _ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 def hicstuff_umi() -> bool | None:
     """Whether the hicstuff on the PATH removes PCR duplicates by UMI: its
-    pipeline's help has --umi, which hicstuff releases after 4.3.0 add, and a
+    pipeline's help has --umi, which hicstuff 4.4.0 added (HICSTUFF_UMI), and a
     hicstuff installed from its default branch has before its version says so
     (hicstuff 4.3.0 answers ``hicstuff pipeline --umi --help`` too). None if
     no hicstuff answers."""
@@ -268,10 +272,11 @@ def check_hicstuff(spec: JobSpec) -> None:
     if "--umi" in shlex.split(hicstuff_options(spec)) and hicstuff_umi() is False:
         version = hicstuff_version()
         found = ".".join(str(part) for part in version) if version else "on the PATH"
+        needed = ".".join(str(part) for part in HICSTUFF_UMI)
         raise RuntimeError(
             f"hicstuff {found} cannot remove the PCR duplicates of a Hi-C run by UMI: its "
-            "pipeline has no --umi, which hicstuff releases after 4.3.0 add. Upgrade hicstuff, "
-            "or map without --umi."
+            f"pipeline has no --umi, which hicstuff {needed} added. Upgrade hicstuff, or map "
+            "without --umi."
         )
     if enzyme.lower() == MICROC_ENZYME and hicstuff_nucleosomes() is False:
         raise RuntimeError(
