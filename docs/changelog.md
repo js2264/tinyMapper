@@ -18,12 +18,20 @@ came without notes: their sections are summed up from the history.
   are removed or flagged as without `--umi`, in every mode. macs3 then keeps
   every read left (`--keep-dup all`), from copies of single-end BAMs without
   their flagged duplicates. A Hi-C or Micro-C run gives `--umi` to hicstuff
-  pipeline, which needs a hicstuff newer than 4.3.0: an older one stops the
-  run before it starts. The run checks that the first read of each FASTQ file,
+  pipeline, which needs hicstuff 4.4.0 or newer: an older one stops the run
+  before it starts. The run checks that the first read of each FASTQ file,
   the input's too, carries a UMI (before any `/` for RNA-seq, where STAR cuts
   read names), and stops before it maps anything otherwise. Refused with
   `--duplicates`. The log's header has `umi`, and the report's section `run`
   the key `umi` ([UMIs](concepts.md#umis)).
+
+### Changed
+
+- **The conda environment is locked again** (`env/conda-lock.yml`): it
+  installs hicstuff 4.4.0, from PyPI, as bioconda does not have it yet, whose
+  pipeline removes PCR duplicates by UMI, where it installed 4.3.0; and
+  tinymapper 0.15.2, where it installed 0.15.1. The programs keep their
+  versions ([Installation](installation.md#the-programs)).
 
 ## [0.16.0] - 2026-12-16 [YANKED]
 

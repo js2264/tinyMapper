@@ -35,8 +35,8 @@ restriction enzymes the library was digested with in its reads;
 5. A `.hic` contact map, by juicer_tools, when it is on the `PATH`.
 
 With `--umi`, for a library whose read names end with a UMI, hicstuff
-removes the duplicate pairs by UMI (`hicstuff pipeline --umi`, a hicstuff
-newer than 4.3.0), and the coverage track's duplicates, reads at the same
+removes the duplicate pairs by UMI (`hicstuff pipeline --umi`, hicstuff
+4.4.0 or newer), and the coverage track's duplicates, reads at the same
 position, are told by UMI too ([UMIs](../concepts.md#umis)).
 
 ### Mapping

@@ -19,7 +19,7 @@ tinymapper --version
 
 The lock is made again at each release, for that release: the environment
 holds the newest tinymapper, from PyPI, and hicstuff, from PyPI too until
-bioconda has its 4.3.0.
+bioconda has its 4.4.0.
 
 ## With pip or uv { #with-pip-or-uv }
 
@@ -50,7 +50,7 @@ versions are the lock's.
 | samtools | filtering, duplicates, statistics | all | 1.24 |
 | deepTools | tracks (`bamCoverage`, `bamCompare`) | all but Hi-C | 4.0.0 (3.5.5 works too) |
 | MACS3 | peaks | ChIP-seq, ATAC-seq | 3.1.0 |
-| hicstuff | pairs, contact maps, its report; the nucleosomes (`hicstuff nucleosomes`) | Hi-C, Micro-C, MNase-seq | 4.3.0, from PyPI |
+| hicstuff | pairs, contact maps, its report; the nucleosomes (`hicstuff nucleosomes`) | Hi-C, Micro-C, MNase-seq | 4.4.0, from PyPI |
 | bowtie2 | mapping, with `--hicstuff '--mapping iterative …'` | Hi-C | 2.5.5 |
 | cooler | contact maps | Hi-C, Micro-C | 0.12.1 |
 | bedtools, bedGraphToBigWig | the Hi-C coverage track | Hi-C | 2.31.1, 502 |
@@ -63,7 +63,8 @@ before it starts, saying so. hicstuff runs bwa through pybwa, which the lock
 holds, or the `bwa` program when it is on the `PATH`. Micro-C runs, and
 MNase-seq runs of paired-end reads, which call their nucleosomes with
 hicstuff, need hicstuff 4.3.0 or newer, and stop before they start with an
-older one.
+older one; so do Hi-C and Micro-C runs with `--umi`, with one older than
+4.4.0, whose pipeline has no `--umi`.
 
 ## The genome and its indexes { #the-genome-and-its-indexes }
 

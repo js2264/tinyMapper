@@ -17,9 +17,10 @@ dependencies:
   - macs3
   # Hi-C pipeline, and the nucleosomes of MNase-seq and Micro-C runs:
   # hicstuff nucleosomes, and Micro-C maps shifted by 73 bp by default, came
-  # in 4.3.0, which bioconda does not have yet: it comes from PyPI (pip,
-  # below), its dependencies from here, so that pip installs hicstuff alone.
-  # Move it back here once bioconda has it.
+  # in 4.3.0, and pipeline --umi, which --umi gives Hi-C and Micro-C runs, in
+  # 4.4.0, which bioconda does not have yet: it comes from PyPI (pip, below),
+  # its dependencies from here, so that pip installs hicstuff alone. Move it
+  # back here once bioconda has it.
   - cooler
   - biopython>=1.80
   - metacooler>=0.7.0
@@ -42,4 +43,4 @@ dependencies:
   - pip
   - pip:
     - tinymapper==0.15.2
-    - hicstuff>=4.3.0
+    - hicstuff>=4.4.0
