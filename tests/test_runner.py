@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import gzip
 import re
+import shlex
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
+from tinymapper._umi import UMI_REGEX
 from tinymapper.models import JobSpec
 from tinymapper.runner import TinyMapperRunner
 
@@ -408,6 +411,135 @@ def test_single_end_rna_stranded_tracks_with_extend_reads(tmp_path):
     assert len(stranded) == 2
     for cmd in stranded:
         assert "--extendReads 150 " in cmd
+
+
+# ------------------------------------------------------------------ #
+#  --umi (dry-run)                                                     #
+# ------------------------------------------------------------------ #
+
+#: samtools markdup's option that tells duplicates by UMI.
+_UMI_OPTION = f"--barcode-rgx {shlex.quote(UMI_REGEX)} "
+
+
+@pytest.mark.parametrize("config", [*_CONFIGS, "hic", "microc"])
+def test_umi_tells_duplicates_by_umi_in_every_markdup(tmp_path, config):
+    """With --umi, every samtools markdup of a run, those that remove the
+    duplicates and those that flag them, reads the UMI at the end of the read
+    names; without it, none does."""
+    kwargs = _CONFIGS.get(config, {"mode": config})
+    runs = {name: tmp_path / name for name in ("umi", "coordinates")}
+    for run in runs.values():
+        run.mkdir()
+    markdup = [c for c in _dry_run_commands(runs["umi"], **kwargs, umi=True) if "markdup" in c]
+    assert markdup
+    for cmd in markdup:
+        assert _UMI_OPTION in cmd.split("samtools markdup", 1)[1]
+    without = _dry_run_commands(runs["coordinates"], **kwargs)
+    assert not any("--barcode-rgx" in c for c in without)
+
+
+@pytest.mark.parametrize("mode", ["hic", "microc"])
+def test_umi_is_given_to_hicstuff(tmp_path, mode):
+    """hicstuff pipeline removes the PCR duplicates of the pairs by UMI: its
+    final pairs are those without them."""
+    cmds = _dry_run_commands(tmp_path, mode, umi=True)
+    (pipeline,) = [c for c in cmds if c.startswith("hicstuff pipeline ")]
+    assert shlex.split(pipeline).count("--umi") == 1
+    (distancelaw,) = [c for c in cmds if c.startswith("hicstuff distancelaw ")]
+    assert ".valid_idx_pcrfree.pairs.gz" in distancelaw
+
+
+@pytest.mark.parametrize("config", ["chip-pe-input", "chip-pe-calibration", "atac-pe"])
+def test_umi_peaks_keep_every_pair_markdup_kept(tmp_path, config):
+    """macs3 keeps one pair at each position by default: with --umi, it keeps
+    every pair of the BAMs, which markdup rid of their duplicates by UMI."""
+    cmds = _dry_run_commands(tmp_path, **_CONFIGS[config], umi=True)
+    (macs3,) = [c for c in cmds if c.startswith("macs3 callpeak ")]
+    assert "--keep-dup all " in macs3
+    assert not any("-F 0x400" in c for c in cmds)
+
+
+@pytest.mark.parametrize("config", ["chip-se-input", "atac-se"])
+def test_umi_peaks_of_single_end_reads_leave_out_their_duplicates(tmp_path, config):
+    """Single-end BAMs keep their duplicates, flagged, which macs3 reads: with
+    --umi, it reads copies without them, removed once it is done."""
+    cmds = _dry_run_commands(tmp_path, **_CONFIGS[config], umi=True)
+    (macs3,) = [c for c in cmds if c.startswith("macs3 callpeak ")]
+    at = cmds.index(macs3)
+    copies = [shlex.split(c) for c in cmds[:at] if c.startswith("samtools view") and "0x400" in c]
+    assert len(copies) == (2 if "input" in config else 1)
+    outputs = [words[words.index("-o") + 1] for words in copies]
+    for words, output in zip(copies, outputs, strict=True):
+        assert words[words.index("-F") + 1] == "0x400"
+        assert output.endswith(".nodup.bam")
+        assert f" {output} " in f" {macs3} "
+    assert "--keep-dup all " in macs3
+    assert cmds[at + 1] == f"rm -f {' '.join(outputs)}"
+
+
+@pytest.mark.parametrize("config", ["chip-pe-input", "chip-se-input", "atac-pe", "atac-se"])
+def test_peaks_without_umi_keep_one_read_at_each_position(tmp_path, config):
+    cmds = _dry_run_commands(tmp_path, **_CONFIGS[config])
+    (macs3,) = [c for c in cmds if c.startswith("macs3 callpeak ")]
+    assert "--keep-dup" not in macs3
+    assert not any(".nodup.bam" in c for c in cmds)
+
+
+def _run_with_reads(
+    tmp_path: Path, first_reads: dict[str, str], mode: str = "chip"
+) -> tuple[int, str]:
+    """Dry-run a mode, ChIP-seq by default, with --umi on FASTQ files whose
+    first reads are named as first_reads says, by sample: JS001, and JS002,
+    the input. The run's exit code, and its log."""
+    reads = tmp_path / "reads"
+    reads.mkdir(parents=True)
+    for sample, name in first_reads.items():
+        for mate in (1, 2):
+            with gzip.open(reads / f"{sample}_R{mate}.fq.gz", "wt") as handle:
+                handle.write(f"@{name} {mate}:N:0:ACGTACGT\nACGTACGTAC\n+\nIIIIIIIIII\n")
+    genome = _make_genome_dir(tmp_path)
+    (genome / "STAR").mkdir(parents=True, exist_ok=True)  # RNA index directory
+    spec = JobSpec(
+        mode=mode,
+        sample=str(reads / "JS001"),
+        input=str(reads / "JS002") if "JS002" in first_reads else "",
+        genome=str(genome),
+        output=tmp_path / "results",
+        hash="TSTRUN",
+        dry_run=True,
+        umi=True,
+    )
+    with patch("shutil.which", return_value="/usr/bin/fake"):
+        runner = TinyMapperRunner(spec)
+        code = runner.run()
+    return code, runner.paths.logfile.read_text()
+
+
+def test_umi_needs_reads_that_carry_one(tmp_path):
+    """--umi checks the first read of each FASTQ file, the input's too, before
+    anything is mapped: the run fails when one carries no UMI, and names it."""
+    umi = "VH01234:12:AAAKWNFM5:1:1101:1000:2000_ACGTACGTA"
+    bcl_convert = "A00123:8:HV2KTDSXY:1:1101:1000:2000:ACGTAC+TTGANN"
+    plain = "VH01234:12:AAAKWNFM5:1:1101:1000:2000"
+    code, log = _run_with_reads(tmp_path / "umi", {"JS001": umi, "JS002": bcl_convert})
+    assert code == 0, log
+    assert "## umi: true" in log
+    code, log = _run_with_reads(tmp_path / "input", {"JS001": umi, "JS002": plain})
+    assert code == 1
+    assert re.search(r"reads of \S+/JS002_R1\.fq\.gz carry none: its first read is named", log)
+    assert "[EXEC]" not in log
+
+
+def test_umi_of_rna_seq_needs_names_star_keeps(tmp_path):
+    """STAR cuts read names at their first /: an RNA-seq run whose UMIs come
+    after one stops before it maps anything; other modes map them."""
+    name = "VH01234:12:AAAKWNFM5:1:1101:1000:2000/1_ACGTACGTA"
+    code, log = _run_with_reads(tmp_path / "rna", {"JS001": name}, mode="rna")
+    assert code == 1
+    assert "STAR cuts read names at their first /" in log
+    assert "[EXEC]" not in log
+    code, log = _run_with_reads(tmp_path / "chip", {"JS001": name})
+    assert code == 0, log
 
 
 # ------------------------------------------------------------------ #

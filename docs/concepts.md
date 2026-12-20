@@ -48,10 +48,48 @@ A run keeps the reads that map well, and leaves out the duplicates:
   and, for pairs, with the same mate: copies of one fragment, made by PCR.
   samtools marks them; they are removed from paired-end BAMs,
   flagged in single-end and RNA-seq BAMs, and the tracks leave them out
-  either way. `--duplicates` keeps them.
+  either way. `--duplicates` keeps them; `--umi` tells them by UMI
+  ([UMIs](#umis)).
 
 The **kept** reads are those that remain: the tracks, the peaks and the
 contact maps are made from them, and the report gives their share.
+
+### UMIs { #umis }
+
+A library whose molecules were tagged with a UMI (unique molecular
+identifier) before amplification tells PCR copies from fragments that
+happen to map at the same place: those are frequent where reads are dense,
+at the peaks of a ChIP-seq or the genes of an RNA-seq. With `--umi`, reads
+at the same coordinates (and, for pairs, with the same mate) are duplicates
+only if their names end with the same UMI, as the demultiplexing wrote it:
+
+| Read name | Written by |
+|---|---|
+| `@VH01234:12:AAAKWNFM5:1:1101:1000:2000_ACGTACGTA` | umi_tools extract, autobcl2fastq |
+| `@A00123:8:HV2KTDSXY:1:1101:1000:2000:ACGTAC` | BCL Convert, in the 8th field |
+| `@A00123:8:HV2KTDSXY:1:1101:1000:2000:ACGTAC+TTGANN` | BCL Convert, dual UMIs |
+
+The coordinates still count: a UMI of 9 bases takes 262,144 values, too few
+to tell the fragments of a library apart on its own. The UMIs are bases `A`,
+`C`, `G`, `T` or `N`, compared whole, as `samtools markdup --barcode-rgx`
+compares them: two UMIs a sequencing error apart are two molecules. After a
+colon, the UMI is the 8th field of an Illumina name, and no other: the index
+that ends a FASTQ comment joined to the name (`…:2000_1:N:0:ACGTACGT`) is not
+read as one.
+
+The duplicates are then removed or flagged as without `--umi`, the tracks
+leave them out, and the report's `duplicates` counts them. macs3, which keeps
+one read, or one pair, at each position by default, keeps every read that
+remains (`--keep-dup all`): those of the paired-end BAMs, from which samtools
+removed the duplicates, and of copies of the single-end BAMs without them. A
+Hi-C or Micro-C run gives `--umi` to hicstuff, which removes the duplicate
+pairs by UMI (a hicstuff newer than 4.3.0), and the duplicates of its
+coverage track, reads at the same position, are told by UMI too.
+
+Before it maps anything, the run checks that the first read of each FASTQ
+file, the input's too, carries a UMI, and stops otherwise: a library without
+UMIs maps without `--umi`. STAR cuts read names at their first `/`: an
+RNA-seq run stops too when the UMI comes after one.
 
 ## Tracks { #tracks }
 

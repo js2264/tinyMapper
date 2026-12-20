@@ -17,6 +17,7 @@ from pathlib import Path
 from tinymapper import _logging
 from tinymapper._paths import RunPaths
 from tinymapper._programs import log_programs, required_programs
+from tinymapper._umi import check_umis
 from tinymapper.models import JobSpec, TinyMapperMode
 
 VERSION = version("tinymapper")
@@ -74,6 +75,7 @@ def header_parameters(spec: JobSpec) -> dict[str, object]:
         "blacklist": spec.blacklist,
         "gsize": spec.gsize,
         "duplicates": spec.keep_duplicates,
+        "umi": spec.umi,
         "extend-reads": spec.extend_reads_len,
         "hicstuff": spec.hicstuff_opts,
         "restriction": spec.restriction,
@@ -156,6 +158,15 @@ class TinyMapperRunner:
             input_r2: Path | None = None
             if spec.do_input:
                 input_r1, input_r2 = self._resolve_fastq(spec.input, "input")
+            if spec.umi:
+                # Duplicates by UMI need reads that carry one: the first read
+                # of each FASTQ file tells it, before anything is mapped. STAR
+                # cuts read names at their first / (--readNameSeparator).
+                check_umis(
+                    [sample_r1, sample_r2, input_r1, input_r2],
+                    cut_at="/" if spec.mode == TinyMapperMode.rna else None,
+                    aligner="STAR",
+                )
 
             paired = sample_r2 is not None
             if not paired:

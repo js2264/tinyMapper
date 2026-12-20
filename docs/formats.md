@@ -236,6 +236,7 @@ for Hi-C and Micro-C.
 | `run` | `sample`, `genome`, `input`, `calibration` | the path prefixes of the command line | |
 | `run` | `threads` | threads | |
 | `run` | `duplicates_kept` | `true` with `--duplicates` | |
+| `run` | `umi` | `true` with `--umi`: the duplicates told by UMI | |
 | `run` | `alignment`, `filter`, `blacklist` | the options of the command line | |
 | `run` | `gsize` | bp (ChIP-seq, ATAC-seq) | |
 | `run` | `extend_reads` | bp | |

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import shlex
+
 import pytest
 
+from tinymapper._umi import UMI_REGEX
 from tinymapper.models import (
     HICSTUFF_OPTS,
     JobSpec,
@@ -156,6 +159,30 @@ def test_exclude_duplicates_flag_default():
 def test_exclude_duplicates_flag_keep():
     spec = JobSpec(mode="chip", sample="/reads/JS001", genome="/g/W303/W303", keep_duplicates=True)
     assert spec.exclude_duplicates_flag == ""
+
+
+def test_markdup_umi_option():
+    """With --umi, samtools markdup reads the UMI at the end of the read
+    names: one shell word, the regex, after --barcode-rgx."""
+    spec = JobSpec(mode="chip", sample="/reads/JS001", genome="/g/W303/W303")
+    assert spec.markdup_umi_option == ""
+    spec = JobSpec(mode="chip", sample="/reads/JS001", genome="/g/W303/W303", umi=True)
+    assert shlex.split(spec.markdup_umi_option) == ["--barcode-rgx", UMI_REGEX]
+    assert spec.markdup_umi_option.endswith(" ")
+    # It removes duplicates, as without --umi
+    assert spec.remove_duplicates_flag == "-r"
+    assert spec.exclude_duplicates_flag == "--samFlagExclude 1024"
+
+
+def test_umi_is_refused_with_duplicates():
+    with pytest.raises(ValueError, match="--umi removes the duplicates by UMI, and --duplicates"):
+        JobSpec(
+            mode="chip",
+            sample="/reads/JS001",
+            genome="/g/W303/W303",
+            umi=True,
+            keep_duplicates=True,
+        )
 
 
 def test_blacklist_options_empty():
@@ -356,6 +383,9 @@ def test_to_cli_args_with_flags():
     args = spec.to_cli_args()
     assert "--duplicates" in args
     assert "--keepIntermediate" in args
+    assert "--umi" not in args
+    umi = JobSpec(mode="chip", sample="/reads/JS001", genome="/g/W303/W303", umi=True)
+    assert "--umi" in umi.to_cli_args()
 
 
 def test_to_cli_args_hic_includes_hic_opts():
