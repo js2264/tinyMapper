@@ -16,7 +16,7 @@ from pathlib import Path
 
 from tinymapper import _logging
 from tinymapper._paths import RunPaths
-from tinymapper._programs import log_programs, required_programs
+from tinymapper._programs import check_samtools, log_programs, required_programs
 from tinymapper._umi import check_umis
 from tinymapper.models import JobSpec, TinyMapperMode
 
@@ -316,6 +316,8 @@ class TinyMapperRunner:
                     f"{tool} not found in PATH. "
                     f"Install it via: micromamba install -c bioconda {tool}"
                 )
+        # --umi needs a samtools whose markdup tells duplicates by UMI
+        check_samtools(spec)
         if spec.is_hic:
             from tinymapper.modes.hic import check_hicstuff
 

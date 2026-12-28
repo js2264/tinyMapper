@@ -72,7 +72,8 @@ only if their names end with the same UMI, as the demultiplexing wrote it:
 The coordinates still count: a UMI of 9 bases takes 262,144 values, too few
 to tell the fragments of a library apart on its own. The UMIs are bases `A`,
 `C`, `G`, `T` or `N`, compared whole, as `samtools markdup --barcode-rgx`
-compares them: two UMIs a sequencing error apart are two molecules. After a
+compares them (samtools 1.16 or newer): two UMIs a sequencing error apart are
+two molecules. After a
 colon, the UMI is the 8th field of an Illumina name, and no other: the index
 that ends a FASTQ comment joined to the name (`…:2000_1:N:0:ACGTACGT`) is not
 read as one.

@@ -64,7 +64,10 @@ holds, or the `bwa` program when it is on the `PATH`. Micro-C runs, and
 MNase-seq runs of paired-end reads, which call their nucleosomes with
 hicstuff, need hicstuff 4.3.0 or newer, and stop before they start with an
 older one; so do Hi-C and Micro-C runs with `--umi`, with one older than
-4.4.0, whose pipeline has no `--umi`.
+4.4.0, whose pipeline has no `--umi`. Runs with `--umi`, in every mode, need
+samtools 1.16 or newer, whose `markdup` tells duplicates by UMI
+(`--barcode-rgx`), and stop before they start with an older one, such as a
+module of a cluster.
 
 ## The genome and its indexes { #the-genome-and-its-indexes }
 

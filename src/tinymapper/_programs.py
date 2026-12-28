@@ -38,6 +38,9 @@ _AFTER_KEYWORD = re.compile(r"\b(?:version|v)\b[\s:]*v?(\d[\w.+-]*)", re.IGNOREC
 _VERSION = re.compile(r"v?(\d+(?:\.\d+)+[\w.+-]*)")
 #: What surrounds a version in a line, which is not part of it.
 _AROUND = ",;:()[]{}<>'\""
+#: The first samtools whose markdup tells duplicates by UMI (--barcode-rgx),
+#: which a run with --umi gives it: samtools 1.15.1 has no such option.
+SAMTOOLS_UMI = (1, 16)
 
 
 def required_programs(spec: JobSpec) -> list[str]:
@@ -107,6 +110,37 @@ def program_version(name: str, path: str) -> str | None:
     except (OSError, subprocess.SubprocessError):
         return None
     return parse_version(result.stdout) or parse_version(result.stderr)
+
+
+def version_numbers(version: str | None) -> tuple[int, ...] | None:
+    """The numbers that start a version, to compare them: ``1.16.1`` gives
+    (1, 16, 1), ``1.24`` (1, 24), ``2.7.11b`` (2, 7, 11); None if it starts
+    with none."""
+    found = re.match(r"\d+(?:\.\d+)*", version or "")
+    return tuple(int(part) for part in found.group().split(".")) if found else None
+
+
+def check_samtools(spec: JobSpec) -> None:
+    """Refuse, before the run starts, a run with --umi whose samtools is older
+    than SAMTOOLS_UMI: its markdup has no --barcode-rgx, at which the run would
+    stop once its reads are mapped. A samtools that tells no version is left
+    to run, and a dry run, which runs no program, is not checked; a missing
+    one is told by the check of the programs the run needs."""
+    if not spec.umi or spec.dry_run:
+        return
+    path = shutil.which("samtools")
+    if path is None:
+        return
+    version = program_version("samtools", path)
+    numbers = version_numbers(version)
+    if numbers is None or numbers >= SAMTOOLS_UMI:
+        return
+    needed = ".".join(str(part) for part in SAMTOOLS_UMI)
+    raise RuntimeError(
+        f"samtools {version} cannot tell duplicates by UMI (--umi): its markdup has no "
+        f"--barcode-rgx, which samtools {needed} added. Use the samtools of the conda "
+        f"environment, or another {needed} or newer, or map without --umi."
+    )
 
 
 def log_programs(spec: JobSpec, paired: bool) -> None:

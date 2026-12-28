@@ -192,7 +192,8 @@ click.rich_click.OPTION_GROUPS = {
         "coordinates are duplicates only if their names end with the same UMI, @<read>_<UMI> "
         "(umi_tools extract, autobcl2fastq) or @<read>:<UMI>, the 8th field of an Illumina "
         "name (BCL Convert); macs3 then keeps every read left.  The first read of each FASTQ "
-        "file must carry one.  Hi-C and Micro-C pass --umi to hicstuff (4.4.0 or newer).  "
+        "file must carry one.  Needs samtools 1.16 or newer; Hi-C and Micro-C pass --umi to hicstuff (4.4.0 or "
+        "newer).  "
         "Not with --duplicates."
     ),
 )

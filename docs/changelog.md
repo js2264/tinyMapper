@@ -21,7 +21,9 @@ came without notes: their sections are summed up from the history.
   pipeline, which needs hicstuff 4.4.0 or newer: an older one stops the run
   before it starts. The run checks that the first read of each FASTQ file,
   the input's too, carries a UMI (before any `/` for RNA-seq, where STAR cuts
-  read names), and stops before it maps anything otherwise. Refused with
+  read names), and stops before it maps anything otherwise; so does a run
+  whose samtools is older than 1.16, whose `markdup` has no `--barcode-rgx`
+  (the conda environment installs 1.24). Refused with
   `--duplicates`. The log's header has `umi`, and the report's section `run`
   the key `umi` ([UMIs](concepts.md#umis)).
 

@@ -11,11 +11,13 @@ import pytest
 
 from tinymapper import _programs
 from tinymapper._programs import (
+    check_samtools,
     log_programs,
     parse_version,
     program_version,
     required_programs,
     run_programs,
+    version_numbers,
 )
 from tinymapper.models import JobSpec
 
@@ -150,6 +152,59 @@ def test_a_program_is_asked_its_version(bin_dir):
         '[ "$#" = 0 ] && printf "\\nProgram: bwa\\nVersion: 0.7.18-r1243\\n" >&2\nexit 1',
     )
     assert program_version("bwa", bwa) == "0.7.18-r1243"
+
+
+@pytest.mark.parametrize(
+    ("version", "numbers"),
+    [
+        ("1.16.1", (1, 16, 1)),
+        ("1.24", (1, 24)),
+        ("2.7.11b", (2, 7, 11)),
+        ("0.7.18-r1243", (0, 7, 18)),
+        (None, None),
+        ("", None),
+        ("unknown", None),
+    ],
+)
+def test_the_numbers_of_a_version(version, numbers):
+    assert version_numbers(version) == numbers
+
+
+@pytest.mark.parametrize(
+    ("printed", "refused"),
+    [
+        ("samtools 1.15.1", True),
+        ("samtools 1.9", True),
+        ("samtools 1.16.1", False),
+        ("samtools 1.24", False),
+        ("samtools", False),
+    ],
+)
+def test_umi_needs_a_samtools_whose_markdup_tells_umis(bin_dir, printed, refused):
+    """samtools 1.15.1 and older have no markdup --barcode-rgx: a run with
+    --umi stops before it starts, naming the samtools it found; versions are
+    compared as numbers (1.9 is older than 1.16). One that tells no version
+    runs."""
+    _program(bin_dir, "samtools", f'[ "$1" = --version ] && echo "{printed}"')
+    umi = _spec("chip", umi=True)
+    if refused:
+        version = printed.split()[1].replace(".", r"\.")
+        with pytest.raises(
+            RuntimeError,
+            match=rf"samtools {version} cannot tell duplicates by UMI \(--umi\): its markdup has "
+            r"no --barcode-rgx, which samtools 1\.16 added",
+        ):
+            check_samtools(umi)
+    else:
+        check_samtools(umi)
+    # Without --umi, or in a dry run, which runs no program, samtools is not asked
+    check_samtools(_spec("chip"))
+    check_samtools(_spec("chip", umi=True, dry_run=True))
+
+
+def test_umi_with_no_samtools_is_left_to_the_check_of_the_programs(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", str(tmp_path))
+    check_samtools(_spec("chip", umi=True))
 
 
 def test_a_program_that_tells_no_version(bin_dir, monkeypatch):
