@@ -5,6 +5,13 @@ lists every change.
 
 ## Unreleased
 
+### hicstuff 4.4.0, for `--umi` in Hi-C and Micro-C
+
+A Hi-C or Micro-C run with `--umi` has hicstuff remove the duplicate pairs by
+UMI (`hicstuff pipeline --umi`), which needs hicstuff 4.4.0 or newer; with an
+older one, it stops before it starts. Make the conda environment again from
+the new lock, which installs hicstuff 4.4.0 ([Installation](installation.md)).
+
 ### hicstuff finds the restriction enzymes of a Hi-C run
 
 Without `--restriction`, a Hi-C run gives hicstuff no `--enzyme`, and hicstuff

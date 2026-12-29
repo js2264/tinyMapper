@@ -127,6 +127,22 @@ def test_validate_tools_passes_when_available(chip_spec):
         runner._validate_tools()  # should not raise
 
 
+def test_validate_tools_refuses_umi_with_a_samtools_older_than_1_16(chip_spec):
+    """Before the run maps anything: its markdup would have no --barcode-rgx."""
+    runner = TinyMapperRunner(chip_spec.model_copy(update={"umi": True, "dry_run": False}))
+    with (
+        patch("shutil.which", return_value="/usr/bin/fake"),
+        patch("tinymapper._programs.program_version", return_value="1.15.1"),
+        pytest.raises(RuntimeError, match=r"samtools 1\.15\.1 cannot tell duplicates by UMI"),
+    ):
+        runner._validate_tools()
+    with (
+        patch("shutil.which", return_value="/usr/bin/fake"),
+        patch("tinymapper._programs.program_version", return_value="1.16.1"),
+    ):
+        runner._validate_tools()
+
+
 # ------------------------------------------------------------------ #
 #  Runner.run() with dry_run=True                                      #
 # ------------------------------------------------------------------ #

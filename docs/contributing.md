@@ -89,7 +89,7 @@ the `PATH`; with `--check-input-hash`, it solves only if `env/tinymapper.yaml`
 changed. It cannot move a package between conda and pip with `--update`:
 lock again in full.
 
-hicstuff comes from PyPI, in the `pip:` list, until bioconda has its 4.3.0:
+hicstuff comes from PyPI, in the `pip:` list, until bioconda has its 4.4.0:
 its dependencies are among the conda packages, so that pip installs hicstuff
 alone, with coreutils for GNU sort. Once bioconda has it, move hicstuff back
 to the conda packages and lock again. The environment solves on Python 3.13

@@ -109,7 +109,7 @@ def _deps_available() -> bool:
             in_deps = True
             continue
         # The pip sub-section's packages too: hicstuff is one, until bioconda
-        # has its 4.3.0
+        # has its 4.4.0
         if in_deps and stripped.startswith("- ") and not stripped.startswith("- pip"):
             pkg = re.split(r"[>=<!\s]", stripped[2:])[0].lower()
             declared.append(pkg)
@@ -715,9 +715,9 @@ def _hicstuff_has_umi() -> bool:
 @requires_env
 def test_hic_umi():
     """A Hi-C run with --umi gives it to hicstuff, which removes the
-    duplicate pairs by UMI (a hicstuff newer than 4.3.0)."""
+    duplicate pairs by UMI (hicstuff 4.4.0 or newer)."""
     if not _hicstuff_has_umi():
-        pytest.skip("hicstuff pipeline has no --umi: it needs a hicstuff newer than 4.3.0")
+        pytest.skip("hicstuff pipeline has no --umi: it needs hicstuff 4.4.0 or newer")
     reads = TESTS_RESULTS_DIR / "umi_reads" / "testHiCUMI"
     copies = _umi_reads(TESTS_DIR / "testHiC", reads, 50000)
     output = TESTS_RESULTS_DIR / "hic_umi"

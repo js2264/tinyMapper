@@ -72,7 +72,8 @@ only if their names end with the same UMI, as the demultiplexing wrote it:
 The coordinates still count: a UMI of 9 bases takes 262,144 values, too few
 to tell the fragments of a library apart on its own. The UMIs are bases `A`,
 `C`, `G`, `T` or `N`, compared whole, as `samtools markdup --barcode-rgx`
-compares them: two UMIs a sequencing error apart are two molecules. After a
+compares them (samtools 1.16 or newer): two UMIs a sequencing error apart are
+two molecules. After a
 colon, the UMI is the 8th field of an Illumina name, and no other: the index
 that ends a FASTQ comment joined to the name (`…:2000_1:N:0:ACGTACGT`) is not
 read as one.
@@ -83,7 +84,7 @@ one read, or one pair, at each position by default, keeps every read that
 remains (`--keep-dup all`): those of the paired-end BAMs, from which samtools
 removed the duplicates, and of copies of the single-end BAMs without them. A
 Hi-C or Micro-C run gives `--umi` to hicstuff, which removes the duplicate
-pairs by UMI (a hicstuff newer than 4.3.0), and the duplicates of its
+pairs by UMI (hicstuff 4.4.0 or newer), and the duplicates of its
 coverage track, reads at the same position, are told by UMI too.
 
 Before it maps anything, the run checks that the first read of each FASTQ
